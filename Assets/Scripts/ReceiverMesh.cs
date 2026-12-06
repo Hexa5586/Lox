@@ -3,11 +3,10 @@ using UnityEngine;
 
 public static class ReceiverMesh
 {
-    // The mesh is built in face-local space: the acceptance plane is local XY and the
-    // extrusion goes along local Z. Radius and depth are both one unit so the loader can
-    // drive the final size through the object's local scale.
     private const float Radius = 0.5f;
     private const float HalfDepth = 0.5f;
+    private const float InnerRadius = 0.30f;
+    private const float OuterGlowRadius = 0.40f;
 
     public static Mesh CreateHalfCylinder(Vector2 pivot, float inwardDegrees, int segments = 16)
     {
@@ -23,8 +22,15 @@ public static class ReceiverMesh
     {
         segments = Mathf.Max(3, segments);
 
-        var vertices = new List<Vector3>((segments + 1) * 2 + 2);
-        var triangles = new List<int>(segments * 12 + 12);
+        int count = segments + 1;
+        int frontCenter = count * 2;
+        int backCenter = frontCenter + 1;
+        int innerBase = backCenter + 1;
+        int midBase = innerBase + count;
+
+        var vertices = new List<Vector3>(count * 4 + 2);
+        var body = new List<int>(segments * 24 + 18);
+        var glow = new List<int>(segments * 6 + 6);
 
         for (int i = 0; i <= segments; i++)
         {
@@ -35,33 +41,62 @@ public static class ReceiverMesh
             vertices.Add(new Vector3(x, y, -HalfDepth));
         }
 
-        int frontCenter = (segments + 1) * 2;
-        int backCenter = frontCenter + 1;
         vertices.Add(new Vector3(0f, 0f, HalfDepth));
         vertices.Add(new Vector3(0f, 0f, -HalfDepth));
+
+        for (int i = 0; i <= segments; i++)
+        {
+            float angle = Mathf.PI * 2f * i / segments;
+            vertices.Add(new Vector3(
+                Mathf.Cos(angle) * InnerRadius,
+                Mathf.Sin(angle) * InnerRadius,
+                HalfDepth));
+        }
+
+        for (int i = 0; i <= segments; i++)
+        {
+            float angle = Mathf.PI * 2f * i / segments;
+            vertices.Add(new Vector3(
+                Mathf.Cos(angle) * OuterGlowRadius,
+                Mathf.Sin(angle) * OuterGlowRadius,
+                HalfDepth));
+        }
 
         for (int i = 0; i < segments; i++)
         {
             int a = i * 2;
             int b = (i + 1) * 2;
+            int ia = innerBase + i;
+            int ib = innerBase + i + 1;
+            int ma = midBase + i;
+            int mb = midBase + i + 1;
 
-            triangles.Add(frontCenter);
-            triangles.Add(a);
-            triangles.Add(b);
+            body.Add(frontCenter);
+            body.Add(ia);
+            body.Add(ib);
 
-            triangles.Add(backCenter);
-            triangles.Add(b + 1);
-            triangles.Add(a + 1);
+            glow.Add(ia);
+            glow.Add(ma);
+            glow.Add(mb);
+            glow.Add(ia);
+            glow.Add(mb);
+            glow.Add(ib);
 
-            AddQuad(triangles, a, a + 1, b + 1, b);
+            body.Add(ma);
+            body.Add(a);
+            body.Add(b);
+            body.Add(ma);
+            body.Add(b);
+            body.Add(mb);
+
+            body.Add(backCenter);
+            body.Add(b + 1);
+            body.Add(a + 1);
+
+            AddQuad(body, a, a + 1, b + 1, b);
         }
 
-        var mesh = new Mesh { name = "ReceiverFullCylinder" };
-        mesh.SetVertices(vertices);
-        mesh.SetTriangles(triangles, 0);
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        return mesh;
+        return Build("ReceiverFullCylinder", vertices, body, glow);
     }
 
     private static Mesh Create(
@@ -73,7 +108,13 @@ public static class ReceiverMesh
     {
         segments = Mathf.Max(2, segments);
 
-        var ring = new List<Vector2>(segments + 1);
+        int count = segments + 1;
+        int frontPivot = count * 2;
+        int backPivot = frontPivot + 1;
+        int innerBase = backPivot + 1;
+        int midBase = innerBase + count;
+
+        var ring = new List<Vector2>(count);
 
         for (int i = 0; i <= segments; i++)
         {
@@ -81,12 +122,9 @@ public static class ReceiverMesh
             ring.Add(pivot + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Radius);
         }
 
-        int count = ring.Count;
-        int frontPivot = count * 2;
-        int backPivot = frontPivot + 1;
-
-        var vertices = new List<Vector3>(count * 2 + 2);
-        var triangles = new List<int>(segments * 12 + 18);
+        var vertices = new List<Vector3>(count * 4 + 2);
+        var body = new List<int>(segments * 24 + 18);
+        var glow = new List<int>(segments * 6 + 6);
 
         for (int i = 0; i < count; i++)
         {
@@ -97,32 +135,67 @@ public static class ReceiverMesh
         vertices.Add(new Vector3(pivot.x, pivot.y, HalfDepth));
         vertices.Add(new Vector3(pivot.x, pivot.y, -HalfDepth));
 
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (startDegrees + sweepDegrees * i / segments) * Mathf.Deg2Rad;
+            var inner = pivot + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * InnerRadius;
+            vertices.Add(new Vector3(inner.x, inner.y, HalfDepth));
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (startDegrees + sweepDegrees * i / segments) * Mathf.Deg2Rad;
+            var mid = pivot + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * OuterGlowRadius;
+            vertices.Add(new Vector3(mid.x, mid.y, HalfDepth));
+        }
+
         for (int i = 0; i < segments; i++)
         {
             int a = i * 2;
             int b = (i + 1) * 2;
+            int ia = innerBase + i;
+            int ib = innerBase + i + 1;
+            int ma = midBase + i;
+            int mb = midBase + i + 1;
 
-            // Front and back caps (local +Z is the visible face).
-            triangles.Add(frontPivot);
-            triangles.Add(a);
-            triangles.Add(b);
+            body.Add(frontPivot);
+            body.Add(ia);
+            body.Add(ib);
 
-            triangles.Add(backPivot);
-            triangles.Add(b + 1);
-            triangles.Add(a + 1);
+            glow.Add(ia);
+            glow.Add(ma);
+            glow.Add(mb);
+            glow.Add(ia);
+            glow.Add(mb);
+            glow.Add(ib);
 
-            // Curved shell.
-            AddQuad(triangles, a, a + 1, b + 1, b);
+            body.Add(ma);
+            body.Add(a);
+            body.Add(b);
+            body.Add(ma);
+            body.Add(b);
+            body.Add(mb);
+
+            body.Add(backPivot);
+            body.Add(b + 1);
+            body.Add(a + 1);
+
+            AddQuad(body, a, a + 1, b + 1, b);
         }
 
-        // Straight sides: the arc endpoints down to the pivot. For a half cylinder the
-        // two segments are collinear and together form the flat face against the wall.
-        AddQuad(triangles, (count - 1) * 2, (count - 1) * 2 + 1, backPivot, frontPivot);
-        AddQuad(triangles, frontPivot, backPivot, 1, 0);
+        AddQuad(body, (count - 1) * 2, (count - 1) * 2 + 1, backPivot, frontPivot);
+        AddQuad(body, frontPivot, backPivot, 1, 0);
 
+        return Build(name, vertices, body, glow);
+    }
+
+    private static Mesh Build(string name, List<Vector3> vertices, List<int> body, List<int> glow)
+    {
         var mesh = new Mesh { name = name };
         mesh.SetVertices(vertices);
-        mesh.SetTriangles(triangles, 0);
+        mesh.subMeshCount = 2;
+        mesh.SetTriangles(body, 0);
+        mesh.SetTriangles(glow, 1);
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;

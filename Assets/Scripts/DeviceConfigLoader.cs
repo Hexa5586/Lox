@@ -737,6 +737,35 @@ public class DeviceConfigLoader : MonoBehaviour
             ScaleFor(entry),
             entry.castShadows);
 
+        if (entry.type == "emitter")
+        {
+            var emitterRenderer = deviceObject.GetComponent<MeshRenderer>();
+            Material bodyMaterial = FindMaterial("FrostedAluminumEdge");
+            Material glowMaterial = FindMaterial("Beam_" + entry.color);
+
+            if (glowMaterial == null)
+            {
+                glowMaterial = FindMaterial("Device_" + entry.color);
+            }
+
+            if (emitterRenderer != null && bodyMaterial != null && glowMaterial != null)
+            {
+                emitterRenderer.sharedMaterials = new[] { bodyMaterial, glowMaterial };
+            }
+        }
+
+        if (entry.type == "receiver")
+        {
+            var receiverRenderer = deviceObject.GetComponent<MeshRenderer>();
+            Material housingMaterial = FindMaterial("FrostedAluminumEdge");
+            Material receiverGlowMaterial = CreateReceiverGlowMaterial(entry.color);
+
+            if (receiverRenderer != null && housingMaterial != null && receiverGlowMaterial != null)
+            {
+                receiverRenderer.sharedMaterials = new[] { housingMaterial, receiverGlowMaterial };
+            }
+        }
+
         if (entry.type == "concave_mirror")
         {
             var mirrorRenderer = deviceObject.GetComponent<MeshRenderer>();
@@ -871,7 +900,7 @@ public class DeviceConfigLoader : MonoBehaviour
         switch (entry.type)
         {
             case "emitter":
-                return BuiltinMesh("Cylinder");
+                return EmitterMesh.Create(EmitterScaleFor(entry), EmitterLocalForward(entry));
 
             case "receiver":
                 return ReceiverMeshFor(entry);
@@ -1068,6 +1097,56 @@ public class DeviceConfigLoader : MonoBehaviour
     private static Vector3 PrismSizeOf(DeviceConfigEntry entry)
     {
         return SizeOf(entry.size, new Vector3(0.16f, 0.138564f, 0.1f));
+    }
+
+    private static float EmitterScaleFor(DeviceConfigEntry entry)
+    {
+        return ScaleFor(entry).y;
+    }
+
+    private static Vector3 EmitterLocalForward(DeviceConfigEntry entry)
+    {
+        Vector2 aim;
+
+        if (entry.aim != null
+            && (entry.aim.x * entry.aim.x + entry.aim.y * entry.aim.y) > 0.000001f)
+        {
+            aim = new Vector2(entry.aim.x, entry.aim.y).normalized;
+        }
+        else
+        {
+            float x = entry.position != null ? entry.position.x : 0f;
+            float y = entry.position != null ? entry.position.y : 0f;
+            var outward = new Vector2(x, y);
+            aim = outward.sqrMagnitude > 0.000001f ? -outward.normalized : Vector2.down;
+        }
+
+        Quaternion baseRotation = Quaternion.Euler(0f, 0f, entry.rotation);
+        Vector3 local = Quaternion.Inverse(baseRotation) * new Vector3(aim.x, aim.y, 0f);
+
+        return local.sqrMagnitude > 0.000001f ? local.normalized : Vector3.right;
+    }
+
+    private Material CreateReceiverGlowMaterial(string colorId)
+    {
+        Material baseMaterial = FindMaterial("Beam_W");
+
+        if (baseMaterial == null)
+        {
+            baseMaterial = FindMaterial("Device_" + colorId);
+        }
+
+        if (baseMaterial == null)
+        {
+            return null;
+        }
+
+        var glow = new Material(baseMaterial)
+        {
+            name = "ReceiverGlow_" + colorId
+        };
+        glow.SetColor("_Color", DisplayColor(colorId));
+        return glow;
     }
 
     private static Vector3 PositionOf(LevelPosition position, float defaultZ)

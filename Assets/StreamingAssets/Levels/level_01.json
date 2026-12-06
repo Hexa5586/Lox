@@ -722,7 +722,7 @@
     "baseHeight": 0.02,
     "baseZ": 0.01,
     "ringRadius": 0.165,
-    "lamps": ["M", "G", "B", "Y", "C", "R"],
+    "lamps": ["R", "Y", "G", "C", "B", "M"],
     "centerLamp": "W"
   }
 }

@@ -9,6 +9,7 @@ public class DeviceSelector : MonoBehaviour
     public static DeviceSelector Instance { get; private set; }
 
     private DeviceSelectable selected;
+    private Inspectable selectedInfo;
     private Camera selectionCamera;
     private bool pressedEmptySpace;
     private Vector2 pressPosition;
@@ -21,6 +22,7 @@ public class DeviceSelector : MonoBehaviour
     private float lastRotateInput;
 
     public DeviceSelectable Selected => selected;
+    public Inspectable SelectedInfo => selectedInfo;
 
     private void Awake()
     {
@@ -40,7 +42,7 @@ public class DeviceSelector : MonoBehaviour
     {
         if (Input.GetMouseButtonDown(0))
         {
-            DeviceSelectable picked = DevicePicker.Pick(Input.mousePosition, selectionCamera);
+            Inspectable picked = DevicePicker.Pick(Input.mousePosition, selectionCamera);
 
             if (picked != null)
             {
@@ -157,9 +159,9 @@ public class DeviceSelector : MonoBehaviour
         }
     }
 
-    private void Select(DeviceSelectable device)
+    private void Select(Inspectable info)
     {
-        if (selected == device)
+        if (selectedInfo == info)
         {
             return;
         }
@@ -173,7 +175,8 @@ public class DeviceSelector : MonoBehaviour
         moveHoldTime = 0f;
         rotateHeld = false;
         rotateHoldTime = 0f;
-        selected = device;
+        selectedInfo = info;
+        selected = info != null ? info.GetComponent<DeviceSelectable>() : null;
 
         if (selected != null)
         {

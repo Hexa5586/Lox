@@ -277,6 +277,12 @@ public class LaserLock : MonoBehaviour
         collarCollider.size = new Vector3(outerRadius * 2f, outerRadius * 2f, height);
         collarCollider.center = new Vector3(0f, 0f, height * 0.5f);
 
+        var lockInfo = collarObject.AddComponent<Inspectable>();
+        lockInfo.Configure(
+            DeviceInfoCatalog.LockTitle,
+            DeviceInfoCatalog.LockDescription,
+            unlockRequires);
+
         lid = new GameObject("Lid");
         lid.transform.SetParent(visualRoot, false);
         lid.transform.localPosition = new Vector3(0f, 0f, bottomZ + height);
@@ -337,6 +343,15 @@ public class LaserLock : MonoBehaviour
             var lamp = lampObject.AddComponent<TopLockLamp>();
             lamp.Configure(lampColorIds[i], DisplayColor(lampColorIds[i]));
             lamps.Add(lamp);
+
+            var lampCollider = lampObject.AddComponent<SphereCollider>();
+            lampCollider.radius = 1.2f;
+
+            var lampInfo = lampObject.AddComponent<Inspectable>();
+            lampInfo.Configure(
+                DeviceInfoCatalog.LampTitle,
+                DeviceInfoCatalog.LampDescription,
+                new[] { lampColorIds[i] });
         }
     }
 

@@ -389,6 +389,14 @@ public class DeviceConfigLoader : MonoBehaviour
             false);
         baseObject.SetActive(true);
 
+        var baseCollider = baseObject.AddComponent<BoxCollider>();
+        baseCollider.size = Vector3.one;
+        var baseInfo = baseObject.AddComponent<Inspectable>();
+        baseInfo.Configure(
+            DeviceInfoCatalog.LockTitle,
+            DeviceInfoCatalog.LockDescription,
+            new string[0]);
+
         string[] lampIds = goal.lamps != null && goal.lamps.Length > 0
             ? goal.lamps
             : new[] { "R", "G", "B", "Y", "C" };
@@ -418,6 +426,7 @@ public class DeviceConfigLoader : MonoBehaviour
             var lamp = lampObject.AddComponent<TopLockLamp>();
             lamp.Configure(colorId, DisplayColor(colorId));
             lamp.MarkAsGoalLamp();
+            AddLampInspectable(lampObject, colorId);
             lampObject.SetActive(true);
             lamps[colorId] = lamp;
         }
@@ -438,12 +447,25 @@ public class DeviceConfigLoader : MonoBehaviour
             var centerLamp = centerObject.AddComponent<TopLockLamp>();
             centerLamp.Configure(centerColorId, DisplayColor(centerColorId));
             centerLamp.MarkAsGoalLamp();
+            AddLampInspectable(centerObject, centerColorId);
             centerObject.SetActive(true);
             lamps[centerColorId] = centerLamp;
         }
 
         GoalLamps = new TopLockLamp[lamps.Count];
         lamps.Values.CopyTo(GoalLamps, 0);
+    }
+
+    private static void AddLampInspectable(GameObject lampObject, string colorId)
+    {
+        var collider = lampObject.AddComponent<SphereCollider>();
+        collider.radius = 1.2f;
+
+        var inspectable = lampObject.AddComponent<Inspectable>();
+        inspectable.Configure(
+            DeviceInfoCatalog.LampTitle,
+            DeviceInfoCatalog.LampDescription,
+            new[] { colorId });
     }
 
     private void BuildBeams(DeviceConfigEntry[] devices)
@@ -785,6 +807,12 @@ public class DeviceConfigLoader : MonoBehaviour
         selectable.Configure(entry.id, selectionMaterial);
         selectable.ApplyPlacement(deviceObject.transform.localPosition, localRotation);
         selectable.ApplyConfig(entry);
+
+        var inspectable = deviceObject.AddComponent<Inspectable>();
+        inspectable.Configure(
+            DeviceInfoCatalog.TitleFor(entry.type),
+            DeviceInfoCatalog.DescriptionFor(entry.type),
+            DeviceInfoCatalog.ColorsFor(entry));
         return deviceObject;
     }
 
@@ -921,7 +949,7 @@ public class DeviceConfigLoader : MonoBehaviour
                 return BuiltinMesh("Cube");
 
             case "filter":
-                return BuiltinMesh("Cube");
+                return FilterMesh.Create(ScaleFor(entry), FilterMesh.DefaultCornerRadius);
 
             case "mirror":
                 return BuiltinMesh("Cube");

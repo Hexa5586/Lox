@@ -68,11 +68,12 @@
 - 黄面（right / Y）关卡：左侧白色光源、顶部白色光源（G+B 解锁）、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、右下角青色光源、`G+C` 接收器、`G+C` 锁覆盖的黄色接收器。
 - 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 39 个器件、5 段固定墙、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
+- 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
 - 计时/重开/通关 UI：右上角计时器、左上角仅图标无外框的重新开始按钮、通关后的顶锁 `TOUCH` 和“你赢了！”对话框。
 
 **尚未实现：**
 
-- 钥匙孔动画、锁的点击提示 HUD、选中器件详细信息。
+- 钥匙孔动画。
 - 自动化测试、终版材质/动画。
 
 **当前初始状态：**
@@ -1600,7 +1601,7 @@ Main.unity
 | 灯光晕（待调优） | `Lox/LampGlow` | 贴壳外扩 1.5× 球冠，正常深度测试；当前效果过弱，暂缓继续调优 |
 | 平面镜 | Standard | 银色金属（`Mirror.mat`） |
 | 凸透镜 | `Lox/AcrylicGlass` | 与外壳同一亚克力着色器；`Lens.mat` 浅青透明，`_BaseAlpha 0.12`、菲涅耳和环境反射 |
-| 滤光片 | `Lox/AcrylicGlass` | 与外壳同一亚克力着色器；`Filter_C/M/G/Y.mat` 保留各自颜色，`_BaseAlpha 0.2`，带棱边/厚度高光 |
+| 滤光片 | `Lox/AcrylicGlass` | 与外壳同一亚克力着色器；`Filter_C/M/G/Y.mat` 保留各自颜色，`_BaseAlpha 0.2`，带棱边/厚度高光；边缘圆角由 `FilterMesh` 生成，`_EdgeGlow 0` |
 | 选中描边 | `Lox/SelectionGlow` | `#ffff77` 二维轮廓：stencil 遮罩 + 屏幕空间扩张，宽 `3px`（按 1080p 缩放） |
 
 亚克力外壳（`Assets/Shaders/AcrylicGlass.shader`）：
@@ -1655,7 +1656,7 @@ Main.unity
 | 凹面镜 | 银色凹面弧片 | 凹面朝 `-X`，弦沿 `Y`；背面吸收 |
 | 柱面透镜 | 半透明白色挤出体 | 光轴沿 `+X`，轮廓在 XY 平面，沿 Z 挤出 |
 | 三棱镜 | 半透明白色等边三角柱 | 平边在 `+X` 侧，顶点在 `-X` 侧 |
-| 滤光片 | 很薄的半透明长方体 | 厚度沿 `X`，高度沿 `Y` |
+| 滤光片 | 很薄的半透明圆角长方体 | 厚度沿 `X`，高度沿 `Y`；`FilterMesh` 按世界尺寸生成约 `0.0015` 的圆角，网格仍占据完整单位立方体范围 |
 | 灯 | 小球/小圆柱 | 无方向 |
 | 小型锁 | 灰色盖体 + 顶部颜色球冠指示灯 | 覆盖器件，不透明，阻断光线 |
 | 总锁 | 灰色底座 + 环形灯 | 顶面中心，覆盖钥匙孔 |
@@ -1729,7 +1730,9 @@ if (Physics.Raycast(camera.ScreenPointToRay(mousePos), out var hit, 100f, mask))
   - 终版：描边 shader + 轻微脉冲。
 - 当前发射器/接收器选择实现：
   - 每个器件带 `CapsuleCollider`；内胆带 `BoxCollider` 作为遮挡体。
-  - 鼠标点击用 `DevicePicker` 取最近 Collider；命中器件则选中。
+  - `DevicePicker` 取最近 Collider 上的 `Inspectable`；器件、锁和灯都带该组件，因此都能被单独点选。
+  - 命中器件时同时取得其 `DeviceSelectable`，保留描边、平移和旋转行为；命中锁或灯时只更新信息面板，不进入器件操作。
+  - 锁体 Collider 和灯的小型 SphereCollider 让锁、灯在视觉上可分别点击；锁打开后 Collider 关闭，恢复其下方器件的点选。
   - 在空白处按下即进入旋转盒子状态，并立即取消当前器件选中；按下后几乎不移动就松开（单击空白）同样保持未选中状态。
   - 选中后 `DeviceSelectable` 启用一个与器件同网格、同变换的子物体，材质为 `Lox/SelectionGlow`：
     - 第一个 Pass 用 `ColorMask 0` 把器件的屏幕足迹写入 stencil（透明透镜也能遮罩）。
@@ -1744,7 +1747,7 @@ if (Physics.Raycast(camera.ScreenPointToRay(mousePos), out var hit, 100f, mask))
   - 关闭时以 `outerRadius + lampRadius` 的圆阻断光线；被锁的发射器不发射（`LaserEmitter` 检查自身的 `LaserLock`）。
   - 解锁条件来自 `level_01.json` 的 `unlockRequires`（也可序列化在组件上）；颜色状态由 `LaserReceiver.IsColorLit` 全局查询，所需颜色全部亮起时打开。
   - 打开后顶盖和灯隐藏、筒壁下沉，器件渲染器/Collider 恢复，锁体 Collider 关闭，器件恢复可选中；锁一旦打开就保持打开。
-  - 规划：点击锁显示“需要点亮：…”的 HUD；当前尚未实现。
+  - 点击锁或灯时，右下角信息面板显示名称、描述和所需颜色；锁的解锁提示已由信息面板承担。
 
 ### 8.6 输入
 
@@ -1783,7 +1786,8 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 #### 选择
 
 - 鼠标左键按下时，用 `DevicePicker` 取最近 Collider。
-- 最近 Collider 属于 `DeviceSelectable` 时选中该器件。
+- 最近 Collider 上的 `Inspectable` 作为选中目标；如果同一对象还有 `DeviceSelectable`，同时进入器件移动/旋转状态。
+- 锁和灯也带 `Inspectable` 与 Collider，因此可以分别选中并显示右下角说明；锁打开后其 Collider 关闭，恢复下方器件。
 - 在空白处按下时即视为开始拖动盒子，并立即取消当前选中；单击空白也保持未选中状态。
 - 内胆的 `BoxCollider` 作为遮挡体，避免选中背面的器件。
 - 选中后 `DeviceSelectable` 启用同网格同变换的 `SelectionOutline` 子物体，`Lox/SelectionGlow` 用 stencil 遮罩 + 屏幕空间扩张绘制 `#ffff77` 二维轮廓。轮廓每帧按当前视图重新计算，盒子旋转后仍然贴合器件；器件被内胆或墙挡住时描边也会被深度测试隐藏。
@@ -1830,13 +1834,14 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 
 ### 8.7 UI
 
-当前 HUD 由两个运行时创建的 IMGUI 组件组成：`KeyHintUI`（左下角键位提示）和 `GameFlowUI`（计时、重新开始、`TOUCH` 与通关对话框）。
+当前 HUD 由三个运行时创建的 IMGUI 组件组成：`KeyHintUI`（左下角键位提示）、`DeviceInfoUI`（右下角器件信息）和 `GameFlowUI`（计时、重新开始、`TOUCH` 与通关对话框）。
 
 - 左上：仅显示 `Assets/Resources/Icons/Restart.png` 的无外框图标按钮；计时尚未开始时，按钮右侧显示鼠标左键图标与 `W` 键图标（高度与计时器字体高度一致），表示按鼠标或键盘开始计时。
 - 右上：计时器，粗体微软雅黑，颜色 `#999999`，格式 `mm:ss.cc`；等待输入时显示 `00:00.00`。
 - 计时在进入游戏或重开后第一次鼠标按下/键盘按下时开始；总锁所有指示灯熄灭时停止并锁存最终用时。
 - 调试作弊：任意时刻连续输入 `↑↑↓↓←→←→BABA`，熄灭总锁的六盏环灯和中心白灯，并直接进入通关状态，显示 `TOUCH`；点击 `TOUCH` 可打开通关对话框。作弊不改变接收器或锁状态，重新开始后恢复。
 - 左下：`KeyHintUI` 的键位提示。
+- 右下：`DeviceInfoUI` 的信息面板；点击器件、锁或灯后显示对应名称、描述和颜色信息，未选中时不显示。
 - 通关：总锁所有指示灯熄灭后，顶面总锁中心显示 `TOUCH`（粗体微软雅黑，`#BBBBBB`）；点击后弹出“你赢了！”对话框，显示最终用时和“确定”按钮。
 - `重新开始` 与对话框“确定”执行同一操作：重新加载 `Main` 场景，计时清零并重新等待鼠标/键盘输入。
 - `GameFlowUI` 使用 `DontDestroyOnLoad` 并在 `sceneLoaded` 时重置状态，使 HUD 在场景重载后继续存在；通关状态锁存，重开或确定后清除。
@@ -1861,10 +1866,24 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 - 文字使用 `FontStyle.Bold`；行距为 `56 * scale`，面板高度按可见行数收缩为 `(24 + 56 × 行数) * scale`。鼠标左键项始终占一行。
 - 使用动态系统中文字体；键位提示在播放时自动出现，不阻挡 3D 点选。
 
+#### 右下角器件信息面板
+
+`DeviceInfoUI` 通过 `DeviceSelector.SelectedInfo` 读取当前 `Inspectable`，在屏幕右下角绘制半透明黑色面板。
+
+- 器件名称使用相对“二号”的尺寸并加粗（`30 * scale`，`scale = Screen.height / 1080`）。
+- 器件描述使用相对“三号”的尺寸（`21 * scale`），自动换行。
+- 颜色配方使用相对“四号”的尺寸（`19 * scale`），每行显示为 `<色块><名称> = <色块><名称> + ...`，例如 `● 蔚蓝 = ● 青 + ● 蓝`。
+- 配方来自 `ColorCatalog` 中按需求文档整理的颜色表：R=红、G=绿、B=蓝、Y=红+绿、C=绿+蓝、M=红+蓝、W=红+绿+蓝、Y+B=浅紫、C+B=蔚蓝、G+C=草绿；单色（R/G/B）只显示色块与名称。
+- 面板宽度约为 `352.5 * scale`（原宽度 `470 * scale` 的 3/4），右边缘固定，左边界相应右移。
+- 色块颜色由 `Palette` 按最大分量归一化；数据中的 `B+C` / `B+Y` 按 `C+B` / `Y+B` 的配方与名称显示。
+- 名称、描述、锁/灯文案集中在 `DeviceInfoCatalog`；中文颜色名集中在 `ColorCatalog`。
+- 可显示的颜色包括 R 红、G 绿、B 蓝、C 青、M 洋红、Y 黄、W 白、B+Y 浅紫、B+C 蔚蓝、G+C 草绿。
+- 器件、锁、灯都挂 `Inspectable`；器件同时保留 `DeviceSelectable`，锁和灯只有信息面板，不进入平移/旋转。
+- 面板不阻挡 3D 点选，未选中任何目标时不绘制。
+
 尚未实现：
 
 - 右上颜色状态列表。
-- 左下选中器件的类型、位置、角度、锁定条件等详细信息。
 - 钥匙孔动画。
 
 ### 8.8 顶面特殊锁、灯环与钥匙孔

@@ -6,13 +6,17 @@ using UnityEngine.Rendering;
 public class LaserLock : MonoBehaviour
 {
     private const float BlockPadding = 0.005f;
-    private const int CollarSegments = 32;
+    private const int CollarSegments = 96;
+    // The lock visuals live in face-local space, where z = 0 is the frosted
+    // liner surface. A tiny overlap avoids a visible gap at the seam.
+    private const float LinerSurfaceZ = -0.002f;
 
     [SerializeField] private string[] unlockRequires;
     [SerializeField] private Material bodyMaterial;
     [SerializeField] private Material lampMaterial;
     [SerializeField] private float outerRadius = 0.036f;
     [SerializeField] private float innerRadius = 0.027f;
+    [SerializeField] private float radiusOverride;
     [SerializeField] private float height = 0.04f;
     [SerializeField] private float bottomZ = 0.048f;
     [SerializeField] private float sinkDistance = 0.058f;
@@ -52,6 +56,11 @@ public class LaserLock : MonoBehaviour
         {
             RebuildLamps();
         }
+    }
+
+    public void ConfigureOuterRadius(float radius)
+    {
+        radiusOverride = Mathf.Max(0f, radius);
     }
 
     public void ConfigureStyle(Material body, Material lamp)
@@ -95,6 +104,13 @@ public class LaserLock : MonoBehaviour
 
     private void EnlargeToCoverDevice()
     {
+        if (radiusOverride > 0f)
+        {
+            outerRadius = radiusOverride;
+            innerRadius = Mathf.Max(0.001f, outerRadius - 0.009f);
+            return;
+        }
+
         var meshFilter = GetComponent<MeshFilter>();
 
         if (meshFilter == null || meshFilter.sharedMesh == null)
@@ -231,6 +247,8 @@ public class LaserLock : MonoBehaviour
             return;
         }
 
+        ExtendCollarToLinerSurface();
+
         bodyInstance = new Material(bodyMaterial);
         bodyInstance.SetFloat("_Cull", (float)CullMode.Off);
 
@@ -263,18 +281,20 @@ public class LaserLock : MonoBehaviour
         lid.transform.SetParent(visualRoot, false);
         lid.transform.localPosition = new Vector3(0f, 0f, bottomZ + height);
 
-        var lidPrimitive = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        lidPrimitive.name = "LidDisc";
+        var lidPrimitive = new GameObject("LidDisc");
         lidPrimitive.transform.SetParent(lid.transform, false);
         lidPrimitive.transform.localPosition = Vector3.zero;
         lidPrimitive.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        lidPrimitive.transform.localScale = new Vector3(outerRadius * 2f, 0.003f, outerRadius * 2f);
+        float lidScale = outerRadius / CylinderMesh.Unit.bounds.extents.x;
+        lidPrimitive.transform.localScale = new Vector3(lidScale, 0.003f, lidScale);
 
-        var lidRenderer = lidPrimitive.GetComponent<MeshRenderer>();
+        var lidFilter = lidPrimitive.AddComponent<MeshFilter>();
+        lidFilter.sharedMesh = CylinderMesh.Unit;
+
+        var lidRenderer = lidPrimitive.AddComponent<MeshRenderer>();
         lidRenderer.sharedMaterial = bodyInstance;
         lidRenderer.shadowCastingMode = ShadowCastingMode.Off;
         lidRenderer.receiveShadows = false;
-        DestroySafe(lidPrimitive.GetComponent<Collider>());
     }
 
     private void BuildLamps()
@@ -363,6 +383,13 @@ public class LaserLock : MonoBehaviour
         {
             collar.localPosition = new Vector3(0f, 0f, bottomZ - sinkDistance);
         }
+    }
+
+    private void ExtendCollarToLinerSurface()
+    {
+        float topZ = bottomZ + height;
+        bottomZ = LinerSurfaceZ;
+        height = Mathf.Max(0.001f, topZ - bottomZ);
     }
 
     private Mesh CreateCollarMesh()

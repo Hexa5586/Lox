@@ -306,7 +306,8 @@ public class LaserEmitter : MonoBehaviour
                         Vector2 center = receiver.HitCenter;
                         float distance = RayCircle(origin, aim, center, receiver.HitRadius);
 
-                        if (distance > 0f && distance < nearest)
+                        if (distance > 0f && distance < nearest
+                            && receiver.AcceptsHit(origin + aim * distance))
                         {
                             nearest = distance;
                             kind = HitKind.Receiver;

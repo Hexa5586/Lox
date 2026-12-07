@@ -54,6 +54,34 @@ public class LaserReceiver : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Wall-mounted receivers only expose a half or quarter cylinder to the play
+    /// area. Reject hits on the hidden part of the judgment circle so beams cannot
+    /// "receive" through a wall or the back of a corner receiver.
+    /// </summary>
+    public bool AcceptsHit(Vector2 hitPoint)
+    {
+        Vector2 pivot = hitCenterOffset;
+
+        if (pivot.sqrMagnitude < 0.00000001f)
+        {
+            return true;
+        }
+
+        Vector2 radial = hitPoint - HitCenter;
+
+        if (radial.sqrMagnitude < 0.00000001f)
+        {
+            return true;
+        }
+
+        float inwardDegrees = Mathf.Atan2(-pivot.y, -pivot.x) * Mathf.Rad2Deg;
+        float hitDegrees = Mathf.Atan2(radial.y, radial.x) * Mathf.Rad2Deg;
+        bool corner = Mathf.Abs(pivot.x) > 0.00001f && Mathf.Abs(pivot.y) > 0.00001f;
+        float halfAngle = corner ? 45f : 90f;
+        return Mathf.Abs(Mathf.DeltaAngle(hitDegrees, inwardDegrees)) <= halfAngle + 0.01f;
+    }
+
     public static bool IsColorLit(string targetColorId)
     {
         for (int i = 0; i < Active.Count; i++)

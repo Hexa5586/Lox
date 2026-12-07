@@ -233,10 +233,10 @@
       "rotationMax": 0
     },
     {
-      "id": "receiver.RC",
+      "id": "receiver.BC",
       "type": "receiver",
       "face": "bottom",
-      "color": "R+C",
+      "color": "B+C",
       "position": { "x": -0.2866667, "y": -0.408, "z": 0.05 },
       "rotation": 0,
       "size": { "x": 0.066, "y": 0.066, "z": 0.066 },
@@ -586,11 +586,12 @@
       "rotatable": false,
       "rotationMin": 0,
       "rotationMax": 0,
-      "unlockRequires": ["B+Y"]
+      "unlockRequires": ["B+Y"],
+      "lockRadius": 0.05867
     },
     {
-      "id": "mirror.topRC",
-      "name": "Mirror_topRC",
+      "id": "mirror.topBC",
+      "name": "Mirror_topBC",
       "type": "mirror",
       "face": "top",
       "position": { "x": 0.36, "y": 0.30, "z": 0.05 },
@@ -603,7 +604,7 @@
       "rotatable": false,
       "rotationMin": 0,
       "rotationMax": 0,
-      "unlockRequires": ["R+C"]
+      "unlockRequires": ["B+C"]
     },
     {
       "id": "mirror.topM",

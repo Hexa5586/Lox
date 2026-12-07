@@ -49,14 +49,16 @@ public class LaserConcaveMirror : MonoBehaviour
         float root = Mathf.Sqrt(discriminant);
         float tMinus = -b - root;
         float tPlus = -b + root;
-        float halfAperture = aperture * 0.5f;
+        float halfAperture = Mathf.Min(aperture * 0.5f, radius * 0.98f);
+        float beta = Mathf.Asin(halfAperture / radius);
+        float frontMinX = -radius + radius * Mathf.Cos(beta);
 
         bool found = false;
-        float bestX = float.NegativeInfinity;
+        float bestT = float.PositiveInfinity;
         Vector2 bestPoint = Vector2.zero;
 
-        TryCandidate(localOrigin, localDirection, tMinus, halfAperture, ref found, ref bestX, ref distance, ref bestPoint);
-        TryCandidate(localOrigin, localDirection, tPlus, halfAperture, ref found, ref bestX, ref distance, ref bestPoint);
+        TryCandidate(localOrigin, localDirection, tMinus, frontMinX, halfAperture, ref found, ref bestT, ref bestPoint);
+        TryCandidate(localOrigin, localDirection, tPlus, frontMinX, halfAperture, ref found, ref bestT, ref bestPoint);
 
         if (!found)
         {
@@ -64,6 +66,7 @@ public class LaserConcaveMirror : MonoBehaviour
         }
 
         Vector2 point = bestPoint;
+        distance = bestT;
         Vector2 localNormal = (center - point) / radius;
         Vector3 normal3 = transform.localRotation * new Vector3(localNormal.x, localNormal.y, 0f);
         normal = new Vector2(normal3.x, normal3.y).normalized;
@@ -75,24 +78,28 @@ public class LaserConcaveMirror : MonoBehaviour
         Vector2 origin,
         Vector2 direction,
         float t,
+        float frontMinX,
         float halfAperture,
         ref bool found,
-        ref float bestX,
-        ref float distance,
+        ref float bestT,
         ref Vector2 point)
     {
         Vector2 candidate = origin + direction * t;
 
-        if (t <= 0.0001f || Mathf.Abs(candidate.y) > halfAperture)
+        // The mesh only covers the front arc from -beta to +beta. Points on the
+        // complementary part of the circle are not visible mirror surface and must
+        // not produce a reflection (or absorb the beam) in mid-air.
+        if (t <= 0.0001f
+            || Mathf.Abs(candidate.y) > halfAperture
+            || candidate.x < frontMinX - 0.00001f)
         {
             return;
         }
 
-        if (!found || candidate.x > bestX)
+        if (!found || t < bestT)
         {
             found = true;
-            bestX = candidate.x;
-            distance = t;
+            bestT = t;
             point = candidate;
         }
     }

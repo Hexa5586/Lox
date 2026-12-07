@@ -42,6 +42,7 @@ public class DeviceConfigEntry
     public float rotationMin;
     public float rotationMax;
     public string[] unlockRequires;
+    public float lockRadius;
     public float focalLength;
     public float aperture;
     public float radius;
@@ -380,7 +381,7 @@ public class DeviceConfigLoader : MonoBehaviour
         GameObject baseObject = CreateMeshObject(
             "Base",
             root,
-            BuiltinMesh("Cylinder"),
+            CylinderMesh.Unit,
             FindMaterial("LockBase"),
             new Vector3(0f, 0f, baseZ),
             Quaternion.Euler(90f, 0f, 0f),
@@ -863,6 +864,11 @@ public class DeviceConfigLoader : MonoBehaviour
         var laserLock = deviceObject.AddComponent<LaserLock>();
         laserLock.ConfigureStyle(FindMaterial("LockBase"), FindMaterial("Lamp"));
         laserLock.Configure(entry.unlockRequires);
+
+        if (entry.lockRadius > 0f)
+        {
+            laserLock.ConfigureOuterRadius(entry.lockRadius);
+        }
     }
 
     private GameObject CreateMeshObject(
@@ -991,8 +997,12 @@ public class DeviceConfigLoader : MonoBehaviour
         switch (entry.type)
         {
             case "emitter":
-            case "receiver":
                 return FindMaterial("Device_" + entry.color);
+
+            case "receiver":
+                // Receivers replace this placeholder with housing + glow materials
+                // right after creation, so they do not need a per-color Device asset.
+                return FindMaterial("FrostedAluminumEdge");
 
             case "cylindrical_lens":
                 return FindMaterial("Lens");

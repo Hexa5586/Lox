@@ -29,11 +29,12 @@
 - top 面正方形反射环：白色发射器（B+Y 锁）、B+C 锁的对角镜、M/C 锁的两面角镜、白色接收器和总锁中心白灯；全部锁打开后白光绕环回到接收器。
 - 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 描述器件类型/颜色/位置/尺寸/可操作性、固定墙体、平面镜、凹面镜和顶面总锁；启动时由 `DeviceConfigLoader` 生成。
 - 左下角 IMGUI 键位提示，粗体文字、较大行距，使用 `Assets/Resources/Icons/` 下的 PNG 图标；鼠标左键项始终显示，选中后按器件是否可平移/旋转追加对应提示。
+- 右下角器件信息面板：点击器件、锁或灯时显示名称、描述和颜色配方；锁和灯可以分别点选。
 - 右上角计时器（粗体微软雅黑，`#999999`）、左上角仅图标无外框的“重新开始”按钮（`Restart.png`），以及通关后的顶锁 `TOUCH` 和“你赢了！”对话框；计时在首次鼠标/键盘按下时开始，总锁所有指示灯熄灭后停止。
 
 尚未实现：
 
-- 钥匙孔动画、锁的点击提示 HUD、选中器件详细信息。
+- 钥匙孔动画。
 - 单元/PlayMode 测试框架。
 - 终版 PBR、Bloom 和动画。
 
@@ -82,6 +83,7 @@
 | 整体旋转 y' / y | 小键盘 4 / 6 |
 | 整体旋转 z' / z | 小键盘 1 / 3 |
 | 选择器件 | 鼠标左键点击器件 |
+| 查看说明 | 鼠标左键点击器件、锁或灯，右下角显示名称、描述和颜色配方 |
 | 选中效果 | 器件在当前视图下的二维轮廓描边（#ffff77，约 3px） |
 | 取消选择 | 单击空白处，或开始拖动盒子 |
 | 平移选中器件 | `A`/`D` 屏幕左/右，`W`/`S` 屏幕下/上，投影到器件唯一可移动的轴 |
@@ -154,13 +156,17 @@ Lox/
 │  ├─ Scripts/
 │  │  ├─ BoxRotator.cs
 │  │  ├─ BoundaryWall.cs
+│  │  ├─ ColorCatalog.cs
 │  │  ├─ ColorMath.cs
 │  │  ├─ ConcaveMirrorMesh.cs
 │  │  ├─ DeviceConfigLoader.cs
+│  │  ├─ DeviceInfoCatalog.cs
+│  │  ├─ DeviceInfoUI.cs
 │  │  ├─ DevicePicker.cs
 │  │  ├─ DeviceSelectable.cs
 │  │  ├─ DeviceSelector.cs
 │  │  ├─ GameFlowUI.cs
+│  │  ├─ Inspectable.cs
 │  │  ├─ KeyHintUI.cs
 │  │  ├─ LaserEmitter.cs
 │  │  ├─ LaserConcaveMirror.cs

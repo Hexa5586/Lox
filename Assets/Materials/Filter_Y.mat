@@ -28,7 +28,7 @@ Material:
     - _BaseAlpha: 0.2
     - _EdgeAlpha: 0.24
     - _EdgeCoreWidth: 0.004
-    - _EdgeGlow: 0.55
+    - _EdgeGlow: 0
     - _EdgeHaloWidth: 0.014
     - _FresnelAlpha: 0.3
     - _FresnelPower: 4

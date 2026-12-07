@@ -720,8 +720,8 @@
     "face": "top",
     "position": { "x": 0, "y": 0, "z": 0 },
     "baseRadius": 0.225,
-    "baseHeight": 0.02,
-    "baseZ": 0.01,
+    "baseHeight": 0.0904,
+    "baseZ": 0.0452,
     "ringRadius": 0.165,
     "lamps": ["R", "Y", "G", "C", "B", "M"],
     "centerLamp": "W"

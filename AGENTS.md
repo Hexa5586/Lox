@@ -155,7 +155,7 @@
 - 三棱镜：`LaserPrism` + `PrismMesh`，等边三角直棱柱；复合光进入后按分量独立折射/全反射，支持 `iorR` / `iorG` / `iorB`；外观使用 `Lox/AcrylicGlass` 的专用 `Prism_Acrylic` 材质实例。
 - 16 色调色板/混色/接收器匹配；`LaserFilter` 分量滤光与极窄端阻断；光束按段显示滤光后的颜色；光路带轻微光晕；指示灯光晕待调优（当前很弱，且不会穿透遮挡）；多束光聚合到同一接收器。
 - `LaserLock`：覆盖器件、阻断光线、按全局颜色解锁、开盖与筒壁下沉、JSON `unlockRequires`；锁体/锁盖/总锁底座使用 `LockBase`（`Lox/SatinFrostedGlass`），小型锁顶部颜色球冠指示灯与总锁环形灯已区分；普通锁柱体向下延伸到内胆表面，锁盖顶面与开锁后的可见顶面高度保持不变。
-- 总锁 `TopLockMechanism`：底座为环形（锁体消失后留下描边），锁盖和灯环覆盖空腔；开锁后隐藏锁盖与灯环，显示铺满空腔的黑色铝合金底座（`ButtonBase_Aluminum`，`Lox/FrostedAluminum`）和绿色磨砂塑料按钮（`Button_Green`，`Lox/SatinFrostedGlass`，大颗粒、圆棱、厚度约为上一版 1.5 倍）；按钮上表面用程序绘制的白色 `⊙` 贴花（`EndSymbol.mat` + `Lox/EndSymbol`，`ZTest LEqual` 保证遮挡），`TopLockEndButton` 在左键抬起时打开通关对话框。开锁后 `TopLockPulseRings` 每 1.2s 发出一圈从按钮边缘向外扩散并渐隐的白色光环（0.8s 生命，环宽约按钮直径 1/6，`ZTest LEqual` 保证遮挡）。
+- 总锁 `TopLockMechanism`：底座为环形（锁体消失后留下描边），锁盖和灯环覆盖空腔；总锁外观高度与普通锁一致（锁盖顶面约 `0.091`，与小型锁齐平）；开锁后隐藏锁盖与灯环，显示铺满空腔的黑色铝合金底座（`ButtonBase_Aluminum`，`Lox/FrostedAluminum`）和绿色磨砂塑料按钮（`Button_Green`，`Lox/SatinFrostedGlass`，大颗粒、圆棱、厚度约为上一版 1.5 倍）；按钮上表面用程序绘制的白色 `⊙` 贴花（`EndSymbol.mat` + `Lox/EndSymbol`，`ZTest LEqual` 保证遮挡），`TopLockEndButton` 在左键抬起时打开通关对话框。开锁后 `TopLockPulseRings` 每 1.2s 发出一圈从按钮边缘向外扩散并渐隐的白色光环（0.8s 生命，环宽约按钮直径 1/6，`ZTest LEqual` 保证遮挡）。
 - front 面（M/C）关卡：红、蓝、白三个固定发射器；红蓝两束平行光由自由移动的柱面透镜聚焦，在洋红接收器处混成 M；白光经青色滤光片后由同一块透镜折射到左下角的青色接收器；透镜带绿色（G）锁，本面不再放平面镜。
 - back 面“可移动平面镜 + 固定平面镜 + 凹面镜 + 3 段墙”关卡（绿色接收器位于 L 形墙角）、left 面“三发射器 + 自由移动凸透镜”关卡（凸透镜带绿色锁）。
 - 黄面（right）关卡：左侧白色光源、G+B 锁住的顶部白色光源、右下角青色光源、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、G+C 接收器、G+C 锁的黄色接收器。

@@ -32,6 +32,7 @@ public class GameFlowUI : MonoBehaviour
     private Texture2D mouseIcon;
     private Texture2D keyIcon;
     private Texture2D restartIcon;
+    private Texture2D exitIcon;
 
     private GUIStyle timerStyle;
     private GUIStyle restartButtonStyle;
@@ -49,6 +50,8 @@ public class GameFlowUI : MonoBehaviour
     private bool solved;
     private bool dialogOpen;
     private bool restartPending;
+    private bool exitDialogOpen;
+    private bool quitPending;
     private int cheatStep;
     private float elapsed;
     private float finalTime;
@@ -76,6 +79,7 @@ public class GameFlowUI : MonoBehaviour
         mouseIcon = LoadIcon("Icons/MouseLeft");
         keyIcon = LoadIcon("Icons/W");
         restartIcon = LoadIcon("Icons/Restart");
+        exitIcon = LoadIcon("Icons/Exit");
 
         uiFont = Font.CreateDynamicFontFromOSFont(
             new[] { "Microsoft YaHei", "SimHei", "Arial" },
@@ -125,6 +129,8 @@ public class GameFlowUI : MonoBehaviour
         solved = false;
         dialogOpen = false;
         restartPending = false;
+        exitDialogOpen = false;
+        quitPending = false;
         cheatStep = 0;
         elapsed = 0f;
         finalTime = 0f;
@@ -133,6 +139,13 @@ public class GameFlowUI : MonoBehaviour
 
     private void Update()
     {
+        if (quitPending)
+        {
+            quitPending = false;
+            QuitGame();
+            return;
+        }
+
         if (restartPending)
         {
             restartPending = false;
@@ -147,7 +160,7 @@ public class GameFlowUI : MonoBehaviour
             return;
         }
 
-        if (!timerRunning && waitingForStart && Input.anyKeyDown)
+        if (!timerRunning && waitingForStart && !exitDialogOpen && Input.anyKeyDown)
         {
             waitingForStart = false;
             timerRunning = true;
@@ -268,6 +281,12 @@ public class GameFlowUI : MonoBehaviour
 
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
 
+        if (exitDialogOpen)
+        {
+            DrawExitDialog(scale);
+            return;
+        }
+
         DrawTopBar(scale);
 
         if (solved && !dialogOpen)
@@ -297,20 +316,39 @@ public class GameFlowUI : MonoBehaviour
         GUI.Label(timerRect, FormatTime(CurrentTime), timerStyle);
 
         restartButtonStyle.fontSize = Mathf.RoundToInt(20f * scale);
-        var restartRect = new Rect(margin, margin, barHeight, barHeight);
+        var exitRect = new Rect(margin, margin, barHeight, barHeight);
+
+        if (GUI.Button(exitRect, GUIContent.none, restartButtonStyle))
+        {
+            exitDialogOpen = true;
+        }
+
+        float iconSize = 34f * scale;
+        DrawTexture(
+            new Rect(
+                exitRect.center.x - iconSize * 0.5f,
+                exitRect.center.y - iconSize * 0.5f,
+                iconSize,
+                iconSize),
+            exitIcon);
+
+        var restartRect = new Rect(
+            exitRect.xMax + 12f * scale,
+            margin,
+            barHeight,
+            barHeight);
 
         if (GUI.Button(restartRect, GUIContent.none, restartButtonStyle))
         {
             RequestRestart();
         }
 
-        float restartIconSize = 34f * scale;
         DrawTexture(
             new Rect(
-                restartRect.center.x - restartIconSize * 0.5f,
-                restartRect.center.y - restartIconSize * 0.5f,
-                restartIconSize,
-                restartIconSize),
+                restartRect.center.x - iconSize * 0.5f,
+                restartRect.center.y - iconSize * 0.5f,
+                iconSize,
+                iconSize),
             restartIcon);
 
         if (!waitingForStart)
@@ -318,19 +356,19 @@ public class GameFlowUI : MonoBehaviour
             return;
         }
 
-        float iconSize = timerFontSize;
-        float iconY = margin + (barHeight - iconSize) * 0.5f;
+        float hintIconSize = timerFontSize;
+        float iconY = margin + (barHeight - hintIconSize) * 0.5f;
         float iconX = restartRect.xMax + 18f * scale;
         float slashWidth = 15f * scale;
 
         hintStyle.fontSize = Mathf.RoundToInt(18f * scale);
-        DrawTexture(new Rect(iconX, iconY, iconSize, iconSize), mouseIcon);
+        DrawTexture(new Rect(iconX, iconY, hintIconSize, hintIconSize), mouseIcon);
         GUI.Label(
-            new Rect(iconX + iconSize, margin, slashWidth, barHeight),
+            new Rect(iconX + hintIconSize, margin, slashWidth, barHeight),
             "/",
             hintStyle);
         DrawTexture(
-            new Rect(iconX + iconSize + slashWidth, iconY, iconSize, iconSize),
+            new Rect(iconX + hintIconSize + slashWidth, iconY, hintIconSize, hintIconSize),
             keyIcon);
     }
 
@@ -429,6 +467,71 @@ public class GameFlowUI : MonoBehaviour
         {
             RequestRestart();
         }
+    }
+
+    private void DrawExitDialog(float scale)
+    {
+        GUI.DrawTexture(
+            new Rect(0f, 0f, Screen.width, Screen.height),
+            overlay);
+
+        float width = Mathf.Min(560f * scale, Screen.width - 80f * scale);
+        float height = Mathf.Min(320f * scale, Screen.height - 80f * scale);
+        var panel = new Rect(
+            (Screen.width - width) * 0.5f,
+            (Screen.height - height) * 0.5f,
+            width,
+            height);
+
+        GUI.DrawTexture(panel, modalBackground);
+
+        dialogTitleStyle.fontSize = Mathf.RoundToInt(42f * scale);
+        GUI.Label(
+            new Rect(panel.x + 20f * scale, panel.y + 42f * scale, panel.width - 40f * scale, 64f * scale),
+            "退出游戏？",
+            dialogTitleStyle);
+
+        dialogTimeStyle.fontSize = Mathf.RoundToInt(28f * scale);
+        GUI.Label(
+            new Rect(panel.x + 20f * scale, panel.y + 130f * scale, panel.width - 40f * scale, 48f * scale),
+            "确定要退出游戏吗？",
+            dialogTimeStyle);
+
+        dialogButtonStyle.fontSize = Mathf.RoundToInt(22f * scale);
+
+        float buttonWidth = 180f * scale;
+        float buttonHeight = 48f * scale;
+        float buttonGap = 24f * scale;
+        float buttonsWidth = buttonWidth * 2f + buttonGap;
+        float buttonsX = panel.x + (panel.width - buttonsWidth) * 0.5f;
+        float buttonsY = panel.yMax - 78f * scale;
+
+        var quitRect = new Rect(buttonsX, buttonsY, buttonWidth, buttonHeight);
+
+        if (GUI.Button(quitRect, "退出", dialogButtonStyle))
+        {
+            quitPending = true;
+        }
+
+        var cancelRect = new Rect(
+            quitRect.xMax + buttonGap,
+            buttonsY,
+            buttonWidth,
+            buttonHeight);
+
+        if (GUI.Button(cancelRect, "取消", dialogButtonStyle))
+        {
+            exitDialogOpen = false;
+        }
+    }
+
+    private static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     private void RequestRestart()

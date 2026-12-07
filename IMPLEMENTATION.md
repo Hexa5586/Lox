@@ -69,7 +69,7 @@
 - 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 39 个器件、5 段固定墙、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
-- 计时/重开/通关 UI：右上角计时器、左上角仅图标无外框的重新开始按钮、通关后的顶锁 `TOUCH` 和“你赢了！”对话框。
+- 计时/重开/通关 UI：右上角计时器、左上角无外框的退出与重新开始图标按钮、通关后的顶锁 `TOUCH` 和“你赢了！”对话框。
 
 **尚未实现：**
 
@@ -1836,7 +1836,7 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 
 当前 HUD 由三个运行时创建的 IMGUI 组件组成：`KeyHintUI`（左下角键位提示）、`DeviceInfoUI`（右下角器件信息）和 `GameFlowUI`（计时、重新开始、`TOUCH` 与通关对话框）。
 
-- 左上：仅显示 `Assets/Resources/Icons/Restart.png` 的无外框图标按钮；计时尚未开始时，按钮右侧显示鼠标左键图标与 `W` 键图标（高度与计时器字体高度一致），表示按鼠标或键盘开始计时。
+- 左上：`Exit.png` 与 `Restart.png` 两个无外框图标按钮并排，退出按钮在重新开始按钮左侧；点击退出弹出同风格确认窗口。计时尚未开始时，重新开始按钮右侧显示鼠标左键图标与 `W` 键图标（高度与计时器字体高度一致），表示按鼠标或键盘开始计时。
 - 右上：计时器，粗体微软雅黑，颜色 `#999999`，格式 `mm:ss.cc`；等待输入时显示 `00:00.00`。
 - 计时在进入游戏或重开后第一次鼠标按下/键盘按下时开始；总锁所有指示灯熄灭时停止并锁存最终用时。
 - 调试作弊：任意时刻连续输入 `↑↑↓↓←→←→BABA`，熄灭总锁的六盏环灯和中心白灯，并直接进入通关状态，显示 `TOUCH`；点击 `TOUCH` 可打开通关对话框。作弊不改变接收器或锁状态，重新开始后恢复。
@@ -2049,6 +2049,12 @@ void ApplyResult(SimulationResult result)
 - `AcrylicShellThickness` 与 `AcrylicShellAluminumEdging` 原本只在启动时挂到 `Shell`；现在同时监听 `SceneManager.sceneLoaded`，重载后重新挂载，恢复内层壳、包边以及包边的圆角。
 - 计时清零，并等待下一次鼠标按下或键盘按下来开始。
 - 初版直接重载场景，避免维护一整套手动复位逻辑。
+
+### 9.7 退出游戏（已实现）
+
+- 左上角重新开始按钮左侧新增 `Exit.png`（`Assets/Resources/Icons/Exit.png`）无外框图标按钮，点击弹出与通关对话框同风格的确认窗口。
+- 确认窗口标题为“退出游戏？”，正文为“确定要退出游戏吗？”，提供“退出”和“取消”两个按钮；点击“取消”关闭窗口，点击“退出”调用 `Application.Quit()`（编辑器下停止播放）。
+- 确认窗口打开期间不响应点击开始计时。
 
 ---
 

@@ -5,7 +5,6 @@ using UnityEngine.SceneManagement;
 public class GameFlowUI : MonoBehaviour
 {
     private static readonly Color TimerColor = new Color(0x99 / 255f, 0x99 / 255f, 0x99 / 255f, 1f);
-    private static readonly Color TouchColor = new Color(0xBB / 255f, 0xBB / 255f, 0xBB / 255f, 1f);
     private static readonly Color DialogTitleColor = new Color(0.93f, 0.93f, 0.93f, 1f);
     private static readonly KeyCode[] CheatSequence =
     {
@@ -37,13 +36,13 @@ public class GameFlowUI : MonoBehaviour
     private GUIStyle timerStyle;
     private GUIStyle restartButtonStyle;
     private GUIStyle hintStyle;
-    private GUIStyle touchStyle;
     private GUIStyle dialogTitleStyle;
     private GUIStyle dialogTimeStyle;
     private GUIStyle dialogButtonStyle;
 
     private DeviceConfigLoader loader;
-    private Transform topLock;
+
+    public static GameFlowUI Instance { get; private set; }
 
     private bool waitingForStart = true;
     private bool timerRunning;
@@ -69,6 +68,7 @@ public class GameFlowUI : MonoBehaviour
 
     private void Awake()
     {
+        Instance = this;
         DontDestroyOnLoad(gameObject);
 
         buttonNormal = CreateSolidTexture(new Color(0.13f, 0.13f, 0.13f, 0.88f));
@@ -92,11 +92,6 @@ public class GameFlowUI : MonoBehaviour
 
         timerStyle = CreateLabelStyle(TextAnchor.MiddleRight, TimerColor);
         hintStyle = CreateLabelStyle(TextAnchor.MiddleCenter, TimerColor);
-        touchStyle = CreateButtonStyle(TextAnchor.MiddleCenter, TouchColor);
-        touchStyle.normal.background = null;
-        touchStyle.hover.background = null;
-        touchStyle.active.background = null;
-        touchStyle.focused.background = null;
         dialogTitleStyle = CreateLabelStyle(TextAnchor.MiddleCenter, DialogTitleColor);
         dialogTimeStyle = CreateLabelStyle(TextAnchor.MiddleCenter, TimerColor);
         restartButtonStyle = CreateButtonStyle(TextAnchor.MiddleCenter, TimerColor);
@@ -112,6 +107,11 @@ public class GameFlowUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+
         SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
@@ -123,7 +123,6 @@ public class GameFlowUI : MonoBehaviour
     private void ResetRun()
     {
         loader = FindObjectOfType<DeviceConfigLoader>();
-        topLock = null;
         waitingForStart = true;
         timerRunning = false;
         solved = false;
@@ -289,11 +288,6 @@ public class GameFlowUI : MonoBehaviour
 
         DrawTopBar(scale);
 
-        if (solved && !dialogOpen)
-        {
-            DrawTouchText(scale);
-        }
-
         if (dialogOpen)
         {
             DrawDialog(scale);
@@ -370,62 +364,6 @@ public class GameFlowUI : MonoBehaviour
         DrawTexture(
             new Rect(iconX + hintIconSize + slashWidth, iconY, hintIconSize, hintIconSize),
             keyIcon);
-    }
-
-    private void DrawTouchText(float scale)
-    {
-        Camera camera = Camera.main;
-
-        if (camera == null || !TryGetTopLock(out Transform lockTransform))
-        {
-            return;
-        }
-
-        Vector3 toCamera = camera.transform.position - lockTransform.position;
-
-        if (Vector3.Dot(lockTransform.forward, toCamera.normalized) < 0.15f)
-        {
-            return;
-        }
-
-        Vector3 worldPoint = lockTransform.position + lockTransform.forward * 0.025f;
-        Vector3 screenPoint = camera.WorldToScreenPoint(worldPoint);
-
-        if (screenPoint.z <= 0f)
-        {
-            return;
-        }
-
-        float width = 260f * scale;
-        float height = 64f * scale;
-        var rect = new Rect(
-            screenPoint.x - width * 0.5f,
-            Screen.height - screenPoint.y - height * 0.5f,
-            width,
-            height);
-
-        touchStyle.fontSize = Mathf.RoundToInt(38f * scale);
-
-        if (GUI.Button(rect, "TOUCH", touchStyle))
-        {
-            dialogOpen = true;
-        }
-    }
-
-    private bool TryGetTopLock(out Transform lockTransform)
-    {
-        if (topLock == null)
-        {
-            GameObject topLockObject = GameObject.Find("TopLock");
-
-            if (topLockObject != null)
-            {
-                topLock = topLockObject.transform;
-            }
-        }
-
-        lockTransform = topLock;
-        return lockTransform != null;
     }
 
     private void DrawDialog(float scale)
@@ -532,6 +470,14 @@ public class GameFlowUI : MonoBehaviour
 #else
         Application.Quit();
 #endif
+    }
+
+    public void ShowWinDialog()
+    {
+        if (solved)
+        {
+            dialogOpen = true;
+        }
     }
 
     private void RequestRestart()

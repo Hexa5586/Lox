@@ -377,33 +377,117 @@ public class DeviceConfigLoader : MonoBehaviour
         float baseRadius = goal.baseRadius > 0f ? goal.baseRadius : 0.225f;
         float baseHeight = goal.baseHeight > 0f ? goal.baseHeight : 0.02f;
         float baseZ = goal.baseZ;
+        float baseBottom = baseZ - baseHeight * 0.5f;
+        float baseTop = baseZ + baseHeight * 0.5f;
+        float cavityRadius = baseRadius * 0.64f;
 
+        Material baseMaterial = FindMaterial("LockBase");
+        Material buttonBaseMaterial = FindMaterial("ButtonBase_Aluminum");
+        Material buttonMaterial = FindMaterial("Button_Green");
+        Material lampMaterial = FindMaterial("Lamp");
+
+        // The base is a ring, so opening the lock leaves only its outline. A lid
+        // covers the cavity until every goal lamp is off.
         GameObject baseObject = CreateMeshObject(
-            "Base",
+            "BaseRing",
             root,
-            CylinderMesh.Unit,
-            FindMaterial("LockBase"),
-            new Vector3(0f, 0f, baseZ),
-            Quaternion.Euler(90f, 0f, 0f),
-            new Vector3(baseRadius, baseHeight * 0.5f, baseRadius),
+            TopLockMechanism.CreateRingMesh(baseRadius, cavityRadius, baseHeight),
+            baseMaterial,
+            new Vector3(0f, 0f, baseBottom),
+            Quaternion.identity,
+            Vector3.one,
             false);
         baseObject.SetActive(true);
 
         var baseCollider = baseObject.AddComponent<BoxCollider>();
-        baseCollider.size = Vector3.one;
+        baseCollider.size = new Vector3(baseRadius * 2f, baseRadius * 2f, baseHeight);
+        baseCollider.center = new Vector3(0f, 0f, baseHeight * 0.5f);
         var baseInfo = baseObject.AddComponent<Inspectable>();
         baseInfo.Configure(
             DeviceInfoCatalog.LockTitle,
             DeviceInfoCatalog.LockDescription,
             new string[0]);
 
+        const float lidThickness = 0.006f;
+        const float lidLift = 0.0006f;
+        float lidRadius = baseRadius + 0.0006f;
+        float lidTop = baseTop + lidLift;
+
+        var lidObject = new GameObject("Lid");
+        Transform lid = lidObject.transform;
+        lid.SetParent(root, false);
+        lid.localPosition = new Vector3(0f, 0f, lidTop);
+        lid.localRotation = Quaternion.identity;
+        lid.localScale = Vector3.one;
+
+        GameObject lidDisc = CreateMeshObject(
+            "LidDisc",
+            lid,
+            CylinderMesh.Unit,
+            baseMaterial,
+            new Vector3(0f, 0f, -lidThickness * 0.5f),
+            Quaternion.Euler(90f, 0f, 0f),
+            new Vector3(lidRadius, lidThickness * 0.5f, lidRadius),
+            false);
+        lidDisc.SetActive(true);
+
+        // The black aluminum seat fills the whole hollow base; the red frosted
+        // button sits on it and rises slightly above the base outline.
+        float buttonBaseRadius = cavityRadius - 0.0006f;
+        float buttonBaseBottom = baseBottom + 0.0005f;
+        float buttonBaseTop = baseTop - 0.0065f;
+        float buttonBaseHeight = Mathf.Max(0.001f, buttonBaseTop - buttonBaseBottom);
+
+        GameObject buttonBaseObject = CreateMeshObject(
+            "ButtonBase",
+            root,
+            CylinderMesh.Unit,
+            buttonBaseMaterial,
+            new Vector3(0f, 0f, (buttonBaseBottom + buttonBaseTop) * 0.5f),
+            Quaternion.Euler(90f, 0f, 0f),
+            new Vector3(buttonBaseRadius, buttonBaseHeight * 0.5f, buttonBaseRadius),
+            false);
+        buttonBaseObject.SetActive(true);
+
+        const float endButtonHeight = 0.0435f;
+        const float endButtonBevel = 0.006f;
+        float endButtonRadius = cavityRadius * 0.6f;
+
+        var endButtonObject = new GameObject("EndButton");
+        Transform endButton = endButtonObject.transform;
+        endButton.SetParent(root, false);
+        endButton.localPosition = new Vector3(0f, 0f, buttonBaseTop);
+        endButton.localRotation = Quaternion.identity;
+        endButton.localScale = Vector3.one;
+
+        GameObject endButtonDisc = CreateMeshObject(
+            "EndButtonDisc",
+            endButton,
+            TopLockMechanism.CreateRoundedButtonMesh(
+                endButtonRadius,
+                endButtonHeight,
+                endButtonBevel),
+            buttonMaterial,
+            Vector3.zero,
+            Quaternion.identity,
+            Vector3.one,
+            false);
+        endButtonDisc.SetActive(true);
+
+        var endButtonCollider = endButtonObject.AddComponent<BoxCollider>();
+        endButtonCollider.size = new Vector3(endButtonRadius * 2f, endButtonRadius * 2f, endButtonHeight);
+        endButtonCollider.center = new Vector3(0f, 0f, endButtonHeight * 0.5f);
+        endButtonObject.AddComponent<TopLockEndButton>();
+
+        AddEndSymbol(endButton, endButtonHeight, endButtonRadius);
+        AddPulseRings(endButton, endButtonHeight, endButtonRadius);
+
         string[] lampIds = goal.lamps != null && goal.lamps.Length > 0
             ? goal.lamps
             : new[] { "R", "G", "B", "Y", "C" };
         float ringRadius = goal.ringRadius > 0f ? goal.ringRadius : 0.165f;
         float lampBaseRadius = baseRadius * 0.2f;
-        float lampBaseZ = baseZ + baseHeight * 0.5f;
-        Material lampMaterial = FindMaterial("Lamp");
+        const float lampSurfaceOffset = 0.0002f;
 
         for (int i = 0; i < lampIds.Length; i++)
         {
@@ -412,13 +496,13 @@ public class DeviceConfigLoader : MonoBehaviour
 
             GameObject lampObject = CreateMeshObject(
                 "Lamp_" + colorId,
-                root,
+                lid,
                 SphericalCapMesh.Unit,
                 lampMaterial,
                 new Vector3(
                     Mathf.Cos(angle) * ringRadius,
                     Mathf.Sin(angle) * ringRadius,
-                    lampBaseZ),
+                    lampSurfaceOffset),
                 Quaternion.identity,
                 Vector3.one * lampBaseRadius,
                 false);
@@ -436,10 +520,10 @@ public class DeviceConfigLoader : MonoBehaviour
             string centerColorId = goal.centerLamp;
             GameObject centerObject = CreateMeshObject(
                 "CenterLamp_" + centerColorId,
-                root,
+                lid,
                 SphericalCapMesh.Unit,
                 lampMaterial,
-                new Vector3(0f, 0f, lampBaseZ),
+                new Vector3(0f, 0f, lampSurfaceOffset),
                 Quaternion.identity,
                 Vector3.one * lampBaseRadius,
                 false);
@@ -454,6 +538,70 @@ public class DeviceConfigLoader : MonoBehaviour
 
         GoalLamps = new TopLockLamp[lamps.Count];
         lamps.Values.CopyTo(GoalLamps, 0);
+
+        var mechanism = rootObject.AddComponent<TopLockMechanism>();
+        mechanism.Configure(
+            GoalLamps,
+            lidObject,
+            buttonBaseObject,
+            endButtonObject,
+            endButtonCollider,
+            baseCollider);
+    }
+
+    private void AddPulseRings(Transform parent, float buttonHeight, float buttonRadius)
+    {
+        Material ringMaterial = FindMaterial("PulseRing");
+
+        if (ringMaterial == null)
+        {
+            Debug.LogWarning("[DeviceConfigLoader] PulseRing material not found in LevelAssets.");
+            return;
+        }
+
+        var ringObject = new GameObject("PulseRings");
+        Transform ring = ringObject.transform;
+        ring.SetParent(parent, false);
+        ring.localPosition = new Vector3(0f, 0f, buttonHeight + 0.0012f);
+        ring.localRotation = Quaternion.identity;
+        ring.localScale = Vector3.one;
+
+        var filter = ringObject.AddComponent<MeshFilter>();
+        filter.sharedMesh = TopLockMechanism.CreateSymbolQuad();
+
+        var renderer = ringObject.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = ringMaterial;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+
+        var pulse = ringObject.AddComponent<TopLockPulseRings>();
+        pulse.Configure(buttonRadius, buttonRadius * (2f / 6f));
+    }
+
+    private void AddEndSymbol(Transform parent, float buttonHeight, float size)
+    {
+        Material symbolMaterial = FindMaterial("EndSymbol");
+
+        if (symbolMaterial == null)
+        {
+            Debug.LogWarning("[DeviceConfigLoader] EndSymbol material not found in LevelAssets.");
+            return;
+        }
+
+        var symbolObject = new GameObject("EndSymbol");
+        Transform symbol = symbolObject.transform;
+        symbol.SetParent(parent, false);
+        symbol.localPosition = new Vector3(0f, 0f, buttonHeight + 0.0009f);
+        symbol.localRotation = Quaternion.identity;
+        symbol.localScale = new Vector3(size, size, 1f);
+
+        var filter = symbolObject.AddComponent<MeshFilter>();
+        filter.sharedMesh = TopLockMechanism.CreateSymbolQuad();
+
+        var renderer = symbolObject.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = symbolMaterial;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
     }
 
     private static void AddLampInspectable(GameObject lampObject, string colorId)

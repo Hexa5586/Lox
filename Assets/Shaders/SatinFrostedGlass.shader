@@ -46,6 +46,7 @@
                 float4 pos : SV_POSITION;
                 float3 worldPos : TEXCOORD0;
                 float3 worldNormal : TEXCOORD1;
+                float3 grainPos : TEXCOORD2;
             };
 
             fixed4 _Color;
@@ -63,6 +64,17 @@
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.worldNormal = UnityObjectToWorldNormal(v.normal);
+
+                // Sample the frost in object space so the grain is fixed to the
+                // surface instead of the world. Multiplying by the object's world
+                // scale keeps the grain density close to the previous world-space
+                // look even when the object is non-uniformly scaled.
+                float3 objectScale = float3(
+                    length(unity_ObjectToWorld._m00_m10_m20),
+                    length(unity_ObjectToWorld._m01_m11_m21),
+                    length(unity_ObjectToWorld._m02_m12_m22));
+                o.grainPos = v.vertex.xyz * objectScale;
+
                 return o;
             }
 
@@ -107,7 +119,7 @@
 
                 float ndl = dot(n, l);
                 float diffuse = saturate((ndl + _Wrap) / (1.0 + _Wrap));
-                float grain = FrostNoise(i.worldPos * _GrainScale) - 0.5;
+                float grain = FrostNoise(i.grainPos * _GrainScale) - 0.5;
                 diffuse = saturate(diffuse + grain * _Grain);
 
                 float3 ambient = ShadeSH9(float4(n, 1.0));

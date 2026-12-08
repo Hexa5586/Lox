@@ -25,6 +25,9 @@ public static class DeviceInfoCatalog
             case "mirror":
                 return "平面镜";
 
+            case "wall":
+                return "墙";
+
             case "concave_mirror":
                 return "凹面镜";
 
@@ -53,6 +56,9 @@ public static class DeviceInfoCatalog
             case "mirror":
             case "concave_mirror":
                 return "基础的光学器件。";
+
+            case "wall":
+                return "阻断光线的固定墙体。";
 
             case "prism":
                 return "基础的光学器件，将复色光分解成固定的红、绿、蓝组分。";

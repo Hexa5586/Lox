@@ -24,6 +24,7 @@ public class LevelSize
 public class DeviceConfigEntry
 {
     public string id;
+    public string name;
     public string type;
     public string face;
     public string color;
@@ -34,6 +35,7 @@ public class DeviceConfigEntry
     public float rotation;
     public LevelSize size;
     public bool castShadows;
+    public bool nonSelectable;
     public bool movable;
     public bool freeMove;
     public float moveMin;
@@ -50,30 +52,6 @@ public class DeviceConfigEntry
     public float iorR;
     public float iorG;
     public float iorB;
-}
-
-[Serializable]
-public class WallConfigEntry
-{
-    public string id;
-    public string name;
-    public string face;
-    public LevelPosition position;
-    public float rotation;
-    public LevelSize size;
-    public bool castShadows;
-}
-
-[Serializable]
-public class MirrorConfigEntry
-{
-    public string id;
-    public string name;
-    public string face;
-    public LevelPosition position;
-    public float rotation;
-    public LevelSize size;
-    public bool castShadows;
 }
 
 [Serializable]
@@ -94,8 +72,6 @@ public class DeviceConfigFile
 {
     public int version;
     public DeviceConfigEntry[] devices;
-    public WallConfigEntry[] walls;
-    public MirrorConfigEntry[] mirrors;
     public GoalConfigEntry goal;
 }
 
@@ -125,8 +101,6 @@ public class DeviceConfigLoader : MonoBehaviour
 
     public bool IsBuilt => built;
     public int DeviceCount { get; private set; }
-    public int WallCount { get; private set; }
-    public int MirrorCount { get; private set; }
     public TopLockLamp[] GoalLamps { get; private set; } = new TopLockLamp[0];
 
     private void Start()
@@ -187,15 +161,13 @@ public class DeviceConfigLoader : MonoBehaviour
         ClearGeneratedGeometry();
         BuildGoal(config.goal);
         BuildBeams(config.devices);
-        BuildWalls(config.walls);
-        BuildMirrors(config.mirrors);
         BuildStatelessDevices(config.devices);
         BuildReceivers(config.devices);
         BuildEmitters(config.devices);
 
         Debug.Log(
             $"[DeviceConfigLoader] Built level from {fileName}: " +
-            $"{DeviceCount} devices, {WallCount} walls, {MirrorCount} mirrors, {lamps.Count} lamps.");
+            $"{DeviceCount} devices, {lamps.Count} lamps.");
     }
 
     private bool ResolveAssets()
@@ -655,96 +627,6 @@ public class DeviceConfigLoader : MonoBehaviour
         }
     }
 
-    private void BuildWalls(WallConfigEntry[] walls)
-    {
-        WallCount = 0;
-
-        if (walls == null)
-        {
-            return;
-        }
-
-        foreach (WallConfigEntry entry in walls)
-        {
-            if (entry == null)
-            {
-                continue;
-            }
-
-            Transform puzzle = GetPuzzle(entry.face);
-
-            if (puzzle == null)
-            {
-                continue;
-            }
-
-            string objectName = string.IsNullOrEmpty(entry.name)
-                ? NameFromId(entry.id)
-                : entry.name;
-            GameObject wallObject = CreateMeshObject(
-                objectName,
-                puzzle,
-                BuiltinMesh("Cube"),
-                FindMaterial("SatinGlassWall"),
-                PositionOf(entry.position, DefaultDeviceZ),
-                Quaternion.Euler(0f, 0f, entry.rotation),
-                SizeOf(entry.size, new Vector3(0.02f, 0.4f, 0.1f)),
-                entry.castShadows);
-
-            var collider = wallObject.AddComponent<BoxCollider>();
-            collider.size = Vector3.one;
-
-            wallObject.AddComponent<LaserWall>();
-            wallObject.SetActive(true);
-            WallCount++;
-        }
-    }
-
-    private void BuildMirrors(MirrorConfigEntry[] mirrors)
-    {
-        MirrorCount = 0;
-
-        if (mirrors == null)
-        {
-            return;
-        }
-
-        foreach (MirrorConfigEntry entry in mirrors)
-        {
-            if (entry == null)
-            {
-                continue;
-            }
-
-            Transform puzzle = GetPuzzle(entry.face);
-
-            if (puzzle == null)
-            {
-                continue;
-            }
-
-            string objectName = string.IsNullOrEmpty(entry.name)
-                ? NameFromId(entry.id)
-                : entry.name;
-            GameObject mirrorObject = CreateMeshObject(
-                objectName,
-                puzzle,
-                BuiltinMesh("Cube"),
-                FindMaterial("Mirror"),
-                PositionOf(entry.position, DefaultDeviceZ),
-                Quaternion.Euler(0f, 0f, entry.rotation),
-                SizeOf(entry.size, new Vector3(0.02f, 0.1f, 0.1f)),
-                entry.castShadows);
-
-            var collider = mirrorObject.AddComponent<BoxCollider>();
-            collider.size = Vector3.one;
-
-            mirrorObject.AddComponent<LaserMirror>();
-            mirrorObject.SetActive(true);
-            MirrorCount++;
-        }
-    }
-
     private void BuildStatelessDevices(DeviceConfigEntry[] devices)
     {
         foreach (DeviceConfigEntry entry in devices)
@@ -753,6 +635,7 @@ public class DeviceConfigLoader : MonoBehaviour
                 || (entry.type != "cylindrical_lens"
                     && entry.type != "filter"
                     && entry.type != "mirror"
+                    && entry.type != "wall"
                     && entry.type != "prism"
                     && entry.type != "concave_mirror"))
             {
@@ -781,6 +664,10 @@ public class DeviceConfigLoader : MonoBehaviour
             else if (entry.type == "mirror")
             {
                 deviceObject.AddComponent<LaserMirror>();
+            }
+            else if (entry.type == "wall")
+            {
+                deviceObject.AddComponent<LaserWall>();
             }
             else if (entry.type == "prism")
             {
@@ -951,16 +838,20 @@ public class DeviceConfigLoader : MonoBehaviour
 
         AddDeviceCollider(deviceObject, entry);
 
-        var selectable = deviceObject.AddComponent<DeviceSelectable>();
-        selectable.Configure(entry.id, selectionMaterial);
-        selectable.ApplyPlacement(deviceObject.transform.localPosition, localRotation);
-        selectable.ApplyConfig(entry);
+        if (!entry.nonSelectable)
+        {
+            var selectable = deviceObject.AddComponent<DeviceSelectable>();
+            selectable.Configure(entry.id, selectionMaterial);
+            selectable.ApplyPlacement(deviceObject.transform.localPosition, localRotation);
+            selectable.ApplyConfig(entry);
 
-        var inspectable = deviceObject.AddComponent<Inspectable>();
-        inspectable.Configure(
-            DeviceInfoCatalog.TitleFor(entry.type),
-            DeviceInfoCatalog.DescriptionFor(entry.type),
-            DeviceInfoCatalog.ColorsFor(entry));
+            var inspectable = deviceObject.AddComponent<Inspectable>();
+            inspectable.Configure(
+                DeviceInfoCatalog.TitleFor(entry.type),
+                DeviceInfoCatalog.DescriptionFor(entry.type),
+                DeviceInfoCatalog.ColorsFor(entry));
+        }
+
         return deviceObject;
     }
 
@@ -1007,6 +898,12 @@ public class DeviceConfigLoader : MonoBehaviour
                 var deviceMirrorBox = deviceObject.AddComponent<BoxCollider>();
                 deviceMirrorBox.center = Vector3.zero;
                 deviceMirrorBox.size = Vector3.one;
+                break;
+
+            case "wall":
+                var wallBox = deviceObject.AddComponent<BoxCollider>();
+                wallBox.center = Vector3.zero;
+                wallBox.size = Vector3.one;
                 break;
 
             case "prism":
@@ -1102,6 +999,9 @@ public class DeviceConfigLoader : MonoBehaviour
             case "mirror":
                 return BuiltinMesh("Cube");
 
+            case "wall":
+                return BuiltinMesh("Cube");
+
             case "prism":
                 Vector3 prismSize = PrismSizeOf(entry);
                 return PrismMesh.Create(prismSize.x, prismSize.y, prismSize.z);
@@ -1190,6 +1090,9 @@ public class DeviceConfigLoader : MonoBehaviour
             case "concave_mirror":
                 return FindMaterial("Mirror");
 
+            case "wall":
+                return FindMaterial("SatinGlassWall");
+
             case "prism":
                 return prismMaterial != null ? prismMaterial : FindMaterial("Lens");
 
@@ -1239,6 +1142,10 @@ public class DeviceConfigLoader : MonoBehaviour
 
             case "mirror":
                 scale = new Vector3(0.02f, 0.1075f, 0.1f);
+                break;
+
+            case "wall":
+                scale = new Vector3(0.02f, 0.4f, 0.1f);
                 break;
 
             default:
@@ -1348,6 +1255,11 @@ public class DeviceConfigLoader : MonoBehaviour
 
     private static string DeviceName(DeviceConfigEntry entry)
     {
+        if (!string.IsNullOrEmpty(entry.name))
+        {
+            return entry.name;
+        }
+
         string suffix = IdSuffix(entry.id);
 
         switch (entry.type)
@@ -1366,6 +1278,9 @@ public class DeviceConfigLoader : MonoBehaviour
 
             case "mirror":
                 return "Mirror_" + suffix;
+
+            case "wall":
+                return "Wall_" + suffix;
 
             case "prism":
                 return "Prism_" + suffix;

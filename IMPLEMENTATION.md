@@ -59,7 +59,7 @@
 - Tuanjie `2022.3.62t18` 工程、`Main.unity`、Windows x86_64 构建。
 - 无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时双层壳表现壁厚、`Lox/FrostedAluminum` 磨砂铝合金包边）、`#bbbbbb` 缎面磨砂玻璃内胆、六个 `FaceRoot`。
 - 24 段边界墙（`#777777`）；固定墙、平面镜和凹面镜由关卡 JSON 生成。
-- 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、4 面可操作平面镜、顶面总锁底座、6 盏环灯和 1 盏中心白灯。
+- 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、5 面平面镜（1 面可移动、4 面固定）、5 段不可点选墙、顶面总锁底座、6 盏环灯和 1 盏中心白灯。
 - 选中、`#ffff77` 二维轮廓描边、沿轴移动/旋转、摄像机参考系、盒子拖动/吸附/数字键盘旋转。
 - 简化面内激光：接收器、平面镜反射、墙体阻挡、柱面凸透镜折射、三棱镜 R/G/B 分光。
 - 颜色核心：16 色 `Palette`、`LightColor`/`MixResult`、混色与调色板拟合（`ColorMath`）。
@@ -68,7 +68,7 @@
 - 锁：`LaserLock` 覆盖器件、圆半径阻断光线、按全局颜色解锁、开盖与筒壁下沉、JSON `unlockRequires`；小型锁顶部用所需颜色球冠指示灯，总锁使用环形灯；锁体、锁盖和总锁底座统一使用 `LockBase.mat`（`Lox/SatinFrostedGlass`，深灰锁体色）。
 - back 面“可移动平面镜 + 固定平面镜 + 凹面镜 + 3 段墙”关卡、left 面“三发射器 + 自由移动凸透镜”关卡。
 - 黄面（right / Y）关卡：左侧白色光源、顶部白色光源（G+B 解锁）、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、右下角青色光源、`G+C` 接收器、`G+C` 锁覆盖的黄色接收器。
-- 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 39 个器件、5 段固定墙、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
+- 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
 - 计时/重开/通关 UI：右上角计时器、左上角无外框的退出与重新开始图标按钮、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。
@@ -94,11 +94,11 @@
 
 **由 JSON 生成**
 
-- 39 个器件：类型（`emitter` / `receiver` / `cylindrical_lens` / `filter` / `mirror` / `prism` / `concave_mirror`）、颜色、面、位姿、初始朝向、尺寸、是否投影、可操作性、锁条件。
+- 45 个器件：类型（`emitter` / `receiver` / `cylindrical_lens` / `filter` / `mirror` / `wall` / `prism` / `concave_mirror`）、颜色、面、位姿、初始朝向、尺寸、是否投影、可操作性、是否可点选、锁条件。
 - 每个发射器对应的 `Beam_<器件 ID 后缀>` LineRenderer；同一面可以有两个同色发射器而不会重名。
-- 5 段固定墙（back 3 段、right 两段斜墙）、back 固定平面镜/可移动平面镜和 back 凹面镜。
+- 5 段墙（back 3 段、right 两段斜墙）已作为 `type: "wall"` 的 `devices` 生成，`nonSelectable = true`，保留 `Cube`、`BoxCollider` 和 `LaserWall`；back 固定平面镜/可移动平面镜和 back 凹面镜也在 `devices` 中。
 - 顶面总锁：灰色底座、6 盏环灯和 1 盏中心白灯及其位置/顺序；接收器通过 `lamp` 字段绑定同色顶灯。
-- 器件的 `LaserLock`、顶灯、`LaserReceiver` 连接和 `DeviceSelectable` 都在生成时配置。
+- 器件的 `LaserLock`、顶灯、`LaserReceiver` 连接和 `DeviceSelectable` / `Inspectable` 都在生成时配置；`nonSelectable = true` 的器件只生成碰撞体和光学组件，不生成选择/信息组件。
 
 **仍由场景提供**
 
@@ -259,7 +259,7 @@
 - 场景中只保留盒子结构、六个 `FaceRoot`、空的 `Puzzle` 容器和边界墙；修改 JSON 即可改变开局布局、尺寸和关卡内容。
 - 运行时生成的器件同样使用 `DeviceSelectable`，`ApplyPlacement` 负责刷新移动轴与旋转基准；发射器使用 `RebaseAim` 重新计算朝向。
 - `position.z` 显式给出器件所在的面平面偏移（当前 `0.05`）。
-- `walls` / `mirrors` / `goal` 分别提供固定墙体、平面镜和顶面总锁；边界墙仍由场景自动生成。
+- 固定墙和固定镜统一写成 `devices` 中的 `wall` / `mirror`；`wall` 可用 `nonSelectable` 关闭点选。不再有独立 `walls` / `mirrors` 数组；边界墙仍由场景自动生成。
 
 ---
 
@@ -633,7 +633,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 > - 5.7 中 `unlockRequires` 为空表示没有锁（初始可用），非空才生成 `LaserLock`。
 > - 5.7 中锁的尺寸以 `LaserLock` 的 `outerRadius` 为基准，并在运行时按器件包围盒自动放大；`innerRadius` 由 `outerRadius - 0.009` 推导。小型锁顶部球冠指示灯的底面半径取锁半径的 1/5。
 > - 5.7 的 `size` 是本地缩放（网格本身为基准），不是本节的 `length/radius` 语义；透镜另有 `focalLength` / `aperture`。
-> - 固定墙、平面镜和顶面总锁分别由 `walls` / `mirrors` / `goal` 描述，尚未统一进本节设想的 `elements` 数组。
+> - 固定墙、固定平面镜和顶面总锁目前分别写成 `devices` 中的 `wall` / `mirror` 和 `goal`；不再有独立的 `walls` / `mirrors` 数组，也尚未统一进本节设想的 `elements` 数组。
 
 ### 5.3 各类型字段
 
@@ -799,7 +799,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 
 ### 5.5 完整关卡格式示例
 
-> 这是早期设想的完整目标关卡格式示例，不是当前实际的 `level_01.json`。当前实际格式见 5.7（`devices` / `walls` / `mirrors` / `goal`）。
+> 这是早期设想的完整目标关卡格式示例，不是当前实际的 `level_01.json`。当前实际格式见 5.7（`devices` / `goal`）。
 
 示例路径：`Assets/StreamingAssets/Levels/full_level_example.json`（规划）：
 
@@ -903,7 +903,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 
 ### 5.7 关卡几何配置（level_01.json，已实现）
 
-`Assets/StreamingAssets/Levels/level_01.json` 现在描述整关的可变内容。`DeviceConfigLoader` 在 `Start` 中清空各面旧内容并生成器件、光束、固定墙、平面镜和顶面总锁；场景只保留盒子结构、六个面、边界墙和 `Puzzle` 容器。
+`Assets/StreamingAssets/Levels/level_01.json` 现在描述整关的可变内容。`DeviceConfigLoader` 在 `Start` 中清空各面旧内容并生成器件、光束和顶面总锁；场景只保留盒子结构、六个面、边界墙和 `Puzzle` 容器。固定平面镜写成 `devices` 中的 `mirror`，固定墙写成 `devices` 中的 `wall`（`nonSelectable = true`）；JSON 现在只有 `devices` 和 `goal`。
 
 ```json
 {
@@ -925,28 +925,38 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
       "rotationMin": 0,
       "rotationMax": 0,
       "unlockRequires": ["G", "B"]
-    }
-  ],
-  "walls": [
+    },
     {
       "id": "wall.back.central",
       "name": "CentralWall",
+      "type": "wall",
       "face": "back",
       "position": { "x": 0, "y": 0, "z": 0.05 },
       "rotation": 0,
       "size": { "x": 0.02, "y": 0.645, "z": 0.1 },
-      "castShadows": false
-    }
-  ],
-  "mirrors": [
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
     {
       "id": "mirror.back",
-      "name": "Mirror",
+      "type": "mirror",
       "face": "back",
       "position": { "x": 0, "y": -0.4285, "z": 0.05 },
       "rotation": 90,
       "size": { "x": 0.02, "y": 0.1075, "z": 0.1 },
-      "castShadows": false
+      "castShadows": false,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
     }
   ],
   "goal": {
@@ -964,7 +974,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 **`devices`**
 
 - `id`：唯一 ID，同时作为 `DeviceSelectable.deviceId`；当前命名为 `emitter.<颜色>` / `receiver.<颜色>` / `lens.<面>` / `filter.<颜色>` / `mirror.<面>` / `mirror.concave.<面>`。
-- `type`：`emitter` / `receiver` / `cylindrical_lens` / `filter` / `mirror` / `prism` / `concave_mirror`。决定网格、碰撞体和行为组件。
+- `type`：`emitter` / `receiver` / `cylindrical_lens` / `filter` / `mirror` / `wall` / `prism` / `concave_mirror`。决定网格、碰撞体和行为组件。
 - `face`：`front` / `back` / `left` / `right` / `top` / `bottom`；对象生成到对应面的 `Puzzle` 下。
 - `color`：发射器/接收器/滤光片使用的调色板颜色 ID。
 - `lamp`：可选；接收器绑定的顶面灯 ID。`receiver.GC` 是局部颜色，没有顶灯，因此省略。
@@ -974,6 +984,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 - `rotation`：初始绕面法线的 Unity Z 欧拉角（度）。
 - `size`：本地缩放；省略的轴使用类型默认值。发射器 `0.033` 立方缩放，接收器由 `size.x` 决定直径、`size.z` 决定凸起深度（默认 `0.066/0.066`），滤光片 `0.02/0.215/0.08`，平面镜 `0.02/0.1075/0.1`，三棱镜为实际尺寸 `0.16/0.138564/0.1`（等边三角形），透镜通常为 `1/1.883721/1`。当前 blue 面透镜通光高度改为 `0.32`，Y 缩放 `1.488372`。凹面镜不缩放，网格按实际半径生成；`size.z` 表示视觉深度。
 - `castShadows`：是否让渲染器投影并接收阴影。
+- `nonSelectable`：可选；为 `true` 时不生成 `DeviceSelectable` / `Inspectable`。用于墙等需要碰撞和光学阻挡、但不允许点选的对象；省略或 `false` 表示可点选。
 - `movable` / `moveMin` / `moveMax`：是否允许移动及绝对局部范围。默认沿墙单轴移动；`freeMove = true` 时同时允许面内 X/Y 两轴自由移动（blue 面透镜）。
 - `rotatable` / `rotationMin` / `rotationMax`：是否允许旋转及相对初始朝向的范围。
 - `unlockRequires`：可选；非空时生成 `LaserLock`，空/省略表示没有锁。
@@ -981,11 +992,13 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 - `iorR` / `iorG` / `iorB`：可选；三棱镜 R/G/B 分量各自的折射率，缺省为 `1.42 / 1.52 / 1.62`。为便于观察色散，默认色散强于真实玻璃。
 - 发射器会自动生成 `Beam_<器件 ID 后缀>`；材质按 `Device_<颜色>` / `Beam_<颜色>` / `Filter_<颜色>` / `Lens` / `Mirror` 映射。三棱镜使用运行时材质 `Prism_Acrylic`：与外壳/透镜/滤光片共用 `Lox/AcrylicGlass`，但 `_BaseAlpha = 0.06`、`_EdgeAlpha = 0.16`、`_FresnelAlpha = 0.28`，让厚实心三棱柱读起来更接近透明亚克力。黄面现有 `Emitter_Y`、`Emitter_W` 两个白色光源和 `Emitter_GC` 青色光源；光束对象分别是 `Beam_Y`、`Beam_W`、`Beam_GC`。
 
-**`walls` / `mirrors`**
+**固定墙 / 固定镜（device）**
 
-- `id`、可选 `name`、`face`、`position`、`rotation`、`size`、`castShadows`。
-- 生成 `Cube` 网格 + `BoxCollider`，分别附加 `LaserWall` / `LaserMirror`；材质为 `SatinGlassWall` / `Mirror`。凹面镜是 `devices` 中的 `concave_mirror`，生成圆弧网格和 `LaserConcaveMirror`。
-- 边界墙不在此数组中，仍由场景的 24 段 `BoundaryWall` 提供。
+- 固定墙写成 `devices` 中的 `type: "wall"`，固定平面镜写成 `type: "mirror"`。
+- `wall` 生成 `Cube` + `BoxCollider`，并附加 `LaserWall`；`mirror` 生成 `Cube` + `BoxCollider`，并附加 `LaserMirror`。材质分别为 `SatinGlassWall` / `Mirror`。
+- `wall` 通常设置 `nonSelectable = true`，保留碰撞和光学阻挡，但不生成 `DeviceSelectable` / `Inspectable`；当前 5 段墙都采用这种方式。
+- 当前 `mirror.back` 是 `mirror` device，`movable = false`、`rotatable = false`，可点选但不可移动/旋转。
+- 不再有独立的 `walls` / `mirrors` 数组；边界墙仍由场景的 24 段 `BoundaryWall` 提供。
 
 **`goal`**
 
@@ -995,7 +1008,7 @@ boxRoot.Rotate(camera.transform.right, deltaY * 0.2f, Space.World);
 
 > 材质与透镜网格通过 `Assets/Resources/LevelAssets.asset` 引用（`Device_*`、`Beam_*`、`Filter_*`、`Lamp`、`Lens`、`LockBase`、`ButtonBase_Aluminum`、`Button_Green`、`Mirror`、`SatinGlassWall`、`SelectionGlow` 和 `Lens`）。
 >
-> 当前 `level_01.json` 含 39 个器件、5 段固定墙、5 面平面镜（1 面固定 + 4 面可操作）、6 盏环灯和 1 盏中心白灯。修改 JSON 后重新运行即可得到新关卡；尚未实现运行时热重载。
+> 当前 `level_01.json` 含 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、6 盏环灯和 1 盏中心白灯。修改 JSON 后重新运行即可得到新关卡；尚未实现运行时热重载。
 
 ## 6. 颜色模型
 
@@ -2127,7 +2140,7 @@ Tools/Lox/Validate All Levels
 
 - 绿色发射器：设计 `(0, 1/2)`，局部 `(-0.397, 0, 0.05)`，初始旋转 `90°`（圆柱轴沿 X，光线从 `+X` 圆面射出），初始朝 `+X`；不可平移、可旋转。
 - 绿色接收器：移到墙面 2 与墙面 3 的 L 形交角，局部位置 `(-0.10333, 0.255, 0.05)`，`mountPivot = (-0.03, -0.03)`；生成 `ReceiverQuarterCylinder`，贴合交角内侧，`HitCenter = (-0.13333, 0.225)`。不可平移、不可旋转，仍绑定顶面 `G` 灯。
-- 固定平面镜：设计 `(1/2, 0)`，局部 `(0, -0.4285, 0.05)`，旋转 `90°`（水平反射线），尺寸 `(0.02, 0.1075, 0.1)`；在 `mirrors` 数组中定义，固定。
+- 固定平面镜：设计 `(1/2, 0)`，局部 `(0, -0.4285, 0.05)`，旋转 `90°`（水平反射线），尺寸 `(0.02, 0.1075, 0.1)`；作为 `devices` 中的 `mirror` 类型，`movable = false`、`rotatable = false`，可点选但不可移动/旋转。
 - 可移动平面镜：设计在绿色接收器原所在墙、靠近凹面镜一侧，局部初始 `(0.25, 0.408, 0.05)`，旋转 `90°`，尺寸 `(0.02, 0.1075, 0.1)`；作为 `devices` 中的 `mirror` 类型，沿 X 平移 `-0.05..0.37`，不可旋转。
 - 凹面镜：设计 `(1, 1/2)`，局部 `(0.41, 0, 0.05)`，凹面朝局部 `-X`；曲率半径 `0.18`、开口 `0.2`、厚度 `0.02`、深度 `0.1`；可上下平移 `-0.25..0.25`，不可旋转。模型最靠墙的背面点 `x = 0.43`，与边界墙内表面相切。
 - 墙面 1：设计 `(1/2, 1/8)` 到 `(1/2, 3/4)`，局部中心 `(0, -0.05375)`，长 `0.5375`，竖直。

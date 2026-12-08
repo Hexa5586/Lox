@@ -656,64 +656,106 @@
       "rotatable": false,
       "rotationMin": 0,
       "rotationMax": 0
-    }
-  ],
-  "walls": [
-    {
-      "id": "wall.back.vertical",
-      "name": "Wall_G1",
-      "face": "back",
-      "position": { "x": 0, "y": -0.05375, "z": 0.05 },
-      "rotation": 0,
-      "size": { "x": 0.02, "y": 0.5375, "z": 0.1 },
-      "castShadows": false
     },
-    {
-      "id": "wall.back.horizontal",
-      "name": "Wall_G2",
-      "face": "back",
-      "position": { "x": -0.005, "y": 0.215, "z": 0.05 },
-      "rotation": 90,
-      "size": { "x": 0.02, "y": 0.29667, "z": 0.1 },
-      "castShadows": false
-    },
-    {
-      "id": "wall.back.upper",
-      "name": "Wall_G3",
-      "face": "back",
-      "position": { "x": -0.14333, "y": 0.3175, "z": 0.05 },
-      "rotation": 0,
-      "size": { "x": 0.02, "y": 0.225, "z": 0.1 },
-      "castShadows": false
-    },
-    {
-      "id": "wall.right.a",
-      "name": "Wall_A",
-      "face": "right",
-      "position": { "x": -0.28667, "y": -0.28667, "z": 0.05 },
-      "rotation": 315,
-      "size": { "x": 0.02, "y": 0.4059, "z": 0.1 },
-      "castShadows": false
-    },
-    {
-      "id": "wall.right.b",
-      "name": "Wall_B",
-      "face": "right",
-      "position": { "x": 0.28667, "y": 0.28667, "z": 0.05 },
-      "rotation": 315,
-      "size": { "x": 0.02, "y": 0.4059, "z": 0.1 },
-      "castShadows": false
-    }
-  ],
-  "mirrors": [
     {
       "id": "mirror.back",
-      "name": "Mirror",
+      "type": "mirror",
       "face": "back",
       "position": { "x": 0, "y": -0.4285, "z": 0.05 },
       "rotation": 90,
       "size": { "x": 0.02, "y": 0.1075, "z": 0.1 },
-      "castShadows": false
+      "castShadows": false,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
+    {
+      "id": "wall.back.vertical",
+      "name": "Wall_G1",
+      "type": "wall",
+      "face": "back",
+      "position": { "x": 0, "y": -0.05375, "z": 0.05 },
+      "rotation": 0,
+      "size": { "x": 0.02, "y": 0.5375, "z": 0.1 },
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
+    {
+      "id": "wall.back.horizontal",
+      "name": "Wall_G2",
+      "type": "wall",
+      "face": "back",
+      "position": { "x": -0.005, "y": 0.215, "z": 0.05 },
+      "rotation": 90,
+      "size": { "x": 0.02, "y": 0.29667, "z": 0.1 },
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
+    {
+      "id": "wall.back.upper",
+      "name": "Wall_G3",
+      "type": "wall",
+      "face": "back",
+      "position": { "x": -0.14333, "y": 0.3175, "z": 0.05 },
+      "rotation": 0,
+      "size": { "x": 0.02, "y": 0.225, "z": 0.1 },
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
+    {
+      "id": "wall.right.a",
+      "name": "Wall_A",
+      "type": "wall",
+      "face": "right",
+      "position": { "x": -0.28667, "y": -0.28667, "z": 0.05 },
+      "rotation": 315,
+      "size": { "x": 0.02, "y": 0.4059, "z": 0.1 },
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
+    },
+    {
+      "id": "wall.right.b",
+      "name": "Wall_B",
+      "type": "wall",
+      "face": "right",
+      "position": { "x": 0.28667, "y": 0.28667, "z": 0.05 },
+      "rotation": 315,
+      "size": { "x": 0.02, "y": 0.4059, "z": 0.1 },
+      "castShadows": false,
+      "nonSelectable": true,
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
     }
   ],
   "goal": {

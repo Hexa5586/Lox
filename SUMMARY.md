@@ -117,9 +117,7 @@ level_01.json
   → JsonUtility 解析为 DeviceConfigFile / DeviceConfigEntry
   → DeviceConfigLoader.BuildLevel()
       ├─ BuildGoal()
-      ├─ BuildWalls()
-      ├─ BuildMirrors()
-      ├─ BuildStatelessDevices()   镜、透镜、滤光片、棱镜
+      ├─ BuildStatelessDevices()   镜、墙、透镜、滤光片、棱镜
       ├─ BuildReceivers()
       ├─ BuildEmitters()
       └─ BuildBeams()
@@ -138,6 +136,7 @@ level_01.json
 | `cylindrical_lens` | `LevelAssets.lensMesh`（预制 `OliveLens`） |
 | `filter` | `FilterMesh.Create()` |
 | `mirror` | 内置 `Cube.fbx` |
+| `wall` | 内置 `Cube.fbx` |
 | `prism` | `PrismMesh.Create()` |
 | `concave_mirror` | `ConcaveMirrorMesh.Create()` |
 
@@ -263,6 +262,10 @@ FlatSegments = 2
 ```
 
 每段生成四个面：前弧面、后弧面、外缘、内缘；两端再补端盖。最后 `RecalculateNormals()`，所以凹面是平滑着色。
+
+#### 墙
+
+墙使用内置 `Cube` + `SatinGlassWall` 材质，并附加 `LaserWall`。作为 `device` 时通常设置 `nonSelectable = true`，保留 `BoxCollider` 和光学阻挡，但不生成 `DeviceSelectable` / `Inspectable`。
 
 #### 三棱镜 `PrismMesh`
 

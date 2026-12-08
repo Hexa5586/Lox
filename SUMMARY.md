@@ -1,143 +1,638 @@
-# Lox
+# Lox 图形学说明
 
-## 项目描述
+> 本文档聚焦与计算机图形学直接相关的三部分：场景基础设定、谜题组分的程序化模型、Shader 与渲染管线。
+>
+> 游戏设定与机制见 [`README.md`](README.md)；具体实现方案见 [`IMPLEMENTATION.md`](IMPLEMENTATION.md)。
 
-这是一个解谜游戏工程，作为本科三年级的“计算机图形学”课程的课程设计。
+---
 
-这个游戏的主角就是一个正方体的“盒子”。这个“盒子”有着一个不透明的塑料内胆和透明亚克力材质的外壳，内部有各种颜色的“激光发射器”和“激光接收器”，以及面镜、透镜、棱镜、滤光玻璃等。这个游戏的目标就是，通过操控内部的各种器件，让激光抵达对应的接收器，一步步解开谜题，最后打开一个“总机关”，通关游戏。
+## 1. 场景基础设定
 
-## 技术栈
+### 1.1 场景的组织方式
 
-Unity
+唯一场景是 `Assets/Scenes/Main.unity`，并在 `ProjectSettings/EditorBuildSettings.asset` 中启用。相机、平行光、盒子骨架、24 段边界墙都是场景里序列化好的；只有谜题器件、光束、锁、外壳内层和铝合金包边是运行时生成。
 
-## 要素与机制解释
+实际层级（局部变换已换算到世界）：
 
-### 盒子
+```text
+BoxRoot                localRot = -90° X, localScale = 5
+├─ Shell               Cube, localScale = 1.1  → 世界尺寸 5.5
+│   ├─ InnerShell      运行时生成，0.95 × Shell，模拟亚克力壁厚
+│   └─ AluminumEdging  运行时生成，程序化铝合金包边
+├─ Liner               Cube, localScale = 0.9  → 世界尺寸 4.5
+└─ Faces
+   ├─ front   local (0, 0, +0.45) → 世界 (0, +2.25, 0)，法线 +Y
+   ├─ back    local (0, 0, -0.45) → 世界 (0, -2.25, 0)，法线 -Y
+   ├─ left    local (-0.45, 0, 0) → 世界 (-2.25, 0, 0)，法线 -X
+   ├─ right   local (+0.45, 0, 0) → 世界 (+2.25, 0, 0)，法线 +X
+   ├─ top     local (0, +0.45, 0) → 世界 (0, 0, -2.25)，法线 -Z
+   └─ bottom  local (0, -0.45, 0) → 世界 (0, 0, +2.25)，法线 +Z
+```
 
-“盒子”有着一个不透明的塑料内胆和透明亚克力材质的外壳，内部有各种颜色的“激光发射器”和“激光接收器”，以及面镜、透镜、棱镜、滤光玻璃等。这个游戏的目标就是，通过操控内部的各种器件，让激光抵达对应的接收器，一步步解开谜题，最后打开一个“总机关”，通关游戏。
+每个 `face` 下有两个子节点：
 
-### 谜题
+- `Puzzle`：运行时由 `DeviceConfigLoader` 生成器件；
+- `BoundaryWalls`：4 段边界墙，六面共 24 段。
 
-在本项目中，整个“盒子”就是一个谜题，谜题由6个单位谜题构成。
+这里有一个容易看错、但值得说明的点：
 
-### 子谜题
+> `BoxRoot` 自身绕 X 轴转了 `-90°`。因此序列化名字里的 `top` 面（总锁面）法线是 **-Z**，正好朝向相机；几何意义上的“上方”反而是 `front` 面（M/C 关卡）。实际启动构建时，初始画面看到的就是六色环灯 + 中心白灯的总锁面。
 
-在本项目中，这个“盒子”的每一个面都是一个子谜题。子谜题在逻辑上是二维的，但最终渲染的效果和“盒子”的渲染一样，是三维的。
+### 1.2 相机
+
+`Main Camera` 的序列化参数：
 
-### 激光
+| 参数 | 值 |
+| --- | --- |
+| 位置 | `(0, 0, -10)` |
+| 旋转 | 单位四元数，朝 +Z |
+| 投影 | 透视 |
+| FOV | `60°` |
+| 近/远裁剪 | `0.3 / 1000` |
+| 清屏 | Solid Color，黑色 |
+| HDR | 开启 |
+| MSAA | 允许 |
+| Culling Mask | 全部 |
 
-本项目中，激光是一条零宽度的、有亮度属性的光线，可以有红、绿、蓝以及它们的不同组合形成的颜色。本项目中，我们将单色光视为只有红、绿、蓝三种，而唯一进行色散的道具是三棱镜，可以将激光分解为不同亮度的红、绿、蓝组分。激光使用固定的调色板：R, G, B, C, M, Y, R+C, R+M, R+Y, G+C, G+M, G+Y, B+C, B+M, B+Y, W。
+工程上的关键点：
 
-注意：在本项目中，激光所射出的光强就被视为光强，以及RGB组分的强度的上限。两个激光直接混合形成的光和两个激光中任意一者的亮度视作相等。例如，(1,0,0)的红光、(0,1,0)的绿光和(0,0,1)的蓝光混合形成的是(0.33,0.33,0.33)的白光。
+- 没有相机控制脚本。相机是固定的“检视相机”，玩家旋转的是 `BoxRoot`。
+- `BoxRotator` 用鼠标拖动时，以相机的 `right / up` 轴旋转盒子；松手后吸附到相对相机的 24 个立方体朝向（每轴 90° 的整数倍）。
+- 因此所有操作方向都以“当前屏幕”为参考系，而不是固定世界轴。
+- 初始正对总锁面，适合把总锁当作“封面/终点”展示。
 
-注意：当参与混色的激光亮度不一致时，先取所有光束亮度的平均值；将每束光归一化到满亮度后等权混色；再把混色结果拟合到调色板上最接近的颜色。若没有调色板颜色足够接近，则退化为对应平均亮度的白色。
+### 1.3 总光源与环境
 
-注意：色散或滤光时需要考虑光线各个组分的亮度。例如浅粉红色（0.5,0.25,0.25），其分解出来的组分就应该是0.5亮度的红光，0.25亮度的绿光和0.25亮度的蓝光。
+场景里只有一个 `Directional Light`：
 
-激光在初版中，使用一条带颜色的细射线来表示。
+| 参数 | 值 |
+| --- | --- |
+| 类型 | Directional（`m_Type: 1`） |
+| 颜色 | 白色 |
+| 强度 | `1` |
+| 旋转 | 四元数 `(0.4082, -0.2346, 0.1094, 0.8754)`，约 Euler `(50°, -30°, 0°)` |
+| 阴影 | 关闭（`m_Type: 0`） |
+| Cookie / Flare | 无 |
 
-### 激光发射器与激光接收器
+注意：平行光的位置没有意义。它的 Transform 位置虽然是 `(0,0,0)`，但真正决定光照方向的是旋转；不要写成“光源位于原点”。
 
-激光发射器是发射一条带颜色的激光的装置，其位置和发射角度都可以被设定为“玩家可调整”（取决于关卡的设定），但是其亮度无法调节。
+环境设置：
 
-激光发射器在初版中，使用一个r:h=1:2的带颜色的圆柱体表示。
+- `RenderSettings.m_Fog: 0`，关闭雾效；
+- 环境光为 Flat 模式，颜色约 `0.25` 灰，强度 `1`；
+- 默认 Skybox 材质还在，但相机 Clear Flags 是 Solid Color 黑色，所以画面背景是纯黑；
+- 没有烘焙 Lightmap、没有 Light Probe Group、没有后处理 Volume、没有 Bloom。
 
-激光接收器是接收若干个激光，并在满足条件时点亮一个特定颜色的灯的装置。激光接收器在初版中设定为只接受一种特定的颜色。当不同颜色的激光进入接收器后，会先进行颜色合成再进行颜色判断（例如：红绿蓝三道光进入接收器后会判定为白色）。
+因此实际成像大致是：
 
-接收器只判断拟合后的调色板颜色，不判断亮度；亮度只影响激光的视觉表现。因此被滤光片衰减的暗红光仍然可以被红色接收器接受。
+```text
+最终颜色 ≈ 平面环境光
+         + 一盏平行光的 Lambert / Blinn-Phong
+         + 默认反射 Cubemap 的环境反射
+         + 各 Shader 自己叠加的边缘光、Fresnel、加色光晕
+```
 
-激光接收器在初版中，使用一个r:h=2:1的带颜色的圆柱体表示。
+阴影关闭意味着 `MeshRenderer.shadowCastingMode` 虽然按 JSON 的 `castShadows` 设置了，但在这盏灯下不会真正产生阴影贴图。
 
-### 灯
+### 1.4 尺度约定
 
-灯与激光不同，是一个状态指示元件。整个谜题中有若干数量的“颜色”，只有顶面六种全局颜色（M/Y/G/B/C/R）的灯都被点亮后才能通关；其他局部颜色（例如白色）只用于本面机关，不进入总锁。同一种“颜色”的灯可以有很多个，且应该被同一种颜色的那个激光接收器同时点亮。其中，某些灯的点亮状态是一些器件解锁的条件。
+- `BoxRoot` 缩放为 `5`；
+- 六个面根节点在 `±0.45`，世界坐标就是 `±2.25`；
+- 器件默认 `z = 0.05`，世界坐标离面 `0.25`；
+- 器件尺寸大致 `0.02 ~ 0.215`，世界尺寸约 `0.1 ~ 1.075`；
+- 外壳 `1.1`、内胆 `0.9`，所以外壳与内胆之间在世界空间相差 `0.5`，这就是视觉上的壁厚。
 
-### 锁
+**重要**：光学仿真使用的是“面内局部坐标”，不是世界坐标。焦距、半径、孔径等参数都在同一套局部单位里；`BoxRoot` 的 5 倍缩放只影响画面，不影响光学计算。
 
-锁是一种覆盖在器件上的装置。被锁覆盖的器件无法被玩家使用，且锁本身会阻断射到它上面的光线。
+---
 
-锁被渲染为一个灰色长方体，顶部有一圈对应解锁条件的彩色灯：每点亮一个所需颜色，对应的灯亮起；所有所需颜色都亮起时，锁打开，被覆盖的器件恢复使用，锁也不再阻断光线。
+## 2. 谜题组分的模型创建
 
-普通锁顶部的灯只是该锁解锁条件的指示，不额外计入全局灯；全局灯仍然由接收器统一控制。顶面特殊锁的灯环本身就是全局灯。
+### 2.1 装配管线
 
-初版只需要灰色圆柱体 + 顶部一圈颜色灯即可，不做复杂的机械动画。锁一旦打开，本关内保持打开；即使之后对应灯熄灭，锁也不会重新关闭。
+入口在 `Assets/Scripts/DeviceConfigLoader.cs`：
 
-锁在被打开后并不是直接消失，而是顶盖消失，四周的圆柱筒壁部分下沉，略微露出内胆，以表示这里曾经有一个锁。
+```text
+level_01.json
+  → JsonUtility 解析为 DeviceConfigFile / DeviceConfigEntry
+  → DeviceConfigLoader.BuildLevel()
+      ├─ BuildGoal()
+      ├─ BuildWalls()
+      ├─ BuildMirrors()
+      ├─ BuildStatelessDevices()   镜、透镜、滤光片、棱镜
+      ├─ BuildReceivers()
+      ├─ BuildEmitters()
+      └─ BuildBeams()
+  → MeshFor(type) + MaterialFor(type)
+  → CreateMeshObject(): GameObject + MeshFilter + MeshRenderer
+  → AddDeviceCollider() + DeviceSelectable + Inspectable
+  → 若 unlockRequires 非空，再 AddComponent<LaserLock>()
+```
 
-### 墙
+`MeshFor` 是一张按 `type` 分发的表：
 
-墙是限制光线和器件的实体。边界墙沿每个面四周自动生成，不写入关卡 JSON，但每段有稳定 ID（例如 `boundary.front.north`），可以被 JSON 引用。之后也可以在关卡数据中加入自定义墙。
+| JSON type | 网格来源 |
+| --- | --- |
+| `emitter` | `EmitterMesh.Create()` |
+| `receiver` | `ReceiverMesh` 的三种变体 |
+| `cylindrical_lens` | `LevelAssets.lensMesh`（预制 `OliveLens`） |
+| `filter` | `FilterMesh.Create()` |
+| `mirror` | 内置 `Cube.fbx` |
+| `prism` | `PrismMesh.Create()` |
+| `concave_mirror` | `ConcaveMirrorMesh.Create()` |
 
-墙从内胆表面延伸到外壳内表面，较薄，颜色比内胆略深（当前为 `#777777`），会阻断射到墙上的激光。
+`CreateMeshObject` 统一负责：
 
-### 平面镜
+- 设置 `localPosition / localRotation / localScale`；
+- 添加 `MeshFilter`、`MeshRenderer`；
+- 按 `castShadows` 设置投影/接收阴影；
+- 先 `SetActive(false)`，等整关构建完再统一激活，避免半成品状态被其他组件看到。
 
-平面镜是可以按照现实平面镜的规则，无损耗地反射激光的装置。其位置和角度都可以被设定为“玩家可调整”（取决于关卡的设定）。
+### 2.2 各类网格的具体做法
 
-平面镜在初版中，使用一个银色的直角三棱柱表示，但是其反射面只有斜面。
+#### 发射器 `EmitterMesh`
 
-### 凸面镜
+不是简单圆柱，而是由几段参数化几何拼成：
 
-凸面镜是可以按照现实凸面镜的规则，无损耗地反射激光的装置。其位置和角度都可以被设定为“玩家可调整”（取决于关卡的设定），但是其凸面曲率无法调节。
+- 底座：内外两个圆环 + 上下端面，形成中空圆台；
+- 颈部：沿 Z 轴的圆柱；
+- 枪管：沿 X 轴的圆柱；
+- 发光部分：绕 X 轴的一个圆环（torus）+ 枪口小圆柱。
 
-凸面镜在初版中，其几何形状与平面镜类似，但是其斜面是一个均匀的凸面。
+主要常量：
 
-### 凹面镜
+```text
+底座外半径 0.042，内半径 0.016，半深 0.016
+颈部半径 0.014
+枪管半径 0.027，x ∈ [-0.020, 0.024]
+圆环中心 x = 0.026，主半径 0.021，管半径 0.006
+枪口半径 0.009，x ∈ [0.020, 0.033]
+径向分段 40，圆环 40 × 16
+```
 
-凹面镜是可以按照现实凹面镜的规则，无损耗地反射激光的装置。其位置可以被设定为“玩家可调整”（取决于关卡的设定），但是其凹面曲率无法调节。
+网格有两个 submesh：
 
-凹面镜向凹面一侧反射；背面不透明，会吸收射到背面的光。其几何形状是一段圆弧，圆弧的弦沿镜面方向，凹面朝向光线进入的一侧。
+- submesh 0：金属外壳；
+- submesh 1：发光圆环 + 枪口。
 
-### 凸透镜
+最后根据发射方向绕 Z 轴旋转，再整体除以 `scale`。工程上有个细节：
 
-凸透镜是可以按照现实凸透镜的规则，无损耗地折射激光的装置。其位置和角度都可以被设定为“玩家可调整”（取决于关卡的设定），但是其凸面曲率无法调节。在本项目中，如果不发生全反射则忽略透镜的反射。
+> `EmitterMesh` 先把顶点除以 `scale`，Transform 再乘回 `scale`，两者抵消。因此发射器的最终可见尺寸主要由网格常量决定，JSON 的 `size` 对发射器基本不改变视觉大小。
 
-凸透镜在初版中，用一个半透明的白色直柱体，其底面形状可以有若干个固定的类型。
+两个 submesh 在 `DeviceConfigLoader` 中被替换为：
 
-### 三棱镜
+```csharp
+sharedMaterials = new[] { FrostedAluminumEdge, Beam_<color> };
+```
 
-三棱镜是通过折射来分解光的不同组分的器件，且永远只分解为不同亮度的红、绿、蓝光——复色光一旦进入三棱镜，立刻拆解为红、绿、蓝三个颜色进行分别的处理，可以独立地发生折射或全反射。其位置和角度都可以被设定为“玩家可调整”。
+所以发射器的“颜色”来自发光部分的材质，而不是整个外壳。
 
-三棱镜在初版中，使用底面为等边三角形的直三棱柱表示。
+#### 接收器 `ReceiverMesh`
 
-### 滤光片
+接收器有三种形态，取决于它贴在墙的哪一侧：
 
-滤光片是用于滤过光的某一种组分，而非改变光的颜色的器件（例如：绿光通过红色滤光片会直接被完全吸收，而不是变成红色）。不考虑滤光片的折射和反射效应。（即使入射角很大也不考虑折射和反射。如果正好射到滤光片的极窄面，应当阻断光线）。
+| 情况 | 网格 | 角度 |
+| --- | --- | --- |
+| 贴在一面墙 | `CreateHalfCylinder` | 180° |
+| 贴在墙角 | `CreateQuarterCylinder` | 90° |
+| 自由摆放 | `CreateFullCylinder` | 360° |
 
-滤光片在初版中，使用很薄的（这里的“薄”指的是平行于该子谜题表面的方向上）半透明长方体表示。
+网格本身是单位尺寸：
 
-### 总机关
+```text
+外半径 0.5，半深 0.5，内圈半径 0.30，外圈发光半径 0.40
+```
 
-在整个谜题6个面中的其中一面，我们将其称为“顶面”。顶面也有解密关卡，但是中心有一个圆形的区域，绕其圆周分别是六种全局颜色（M/Y/G/B/C/R）的“灯”各一个。白光等局部颜色不属于总锁，也不在顶面设置对应灯。
+构造方式：
 
-这个灯环可以视作一个特殊的锁：它覆盖着钥匙孔，灯环中的灯就是锁顶部的颜色灯。总锁的六盏颜色灯和中心白灯全部熄灭后，特殊锁打开，圆形的中间出现一个钥匙孔，此时就通关了。当前版本暂以锁上的 `TOUCH` 字样代替钥匙孔动画：点击 `TOUCH` 后弹出通关对话框。（这是初版的设定）
+- 沿圆周采样 `segments+1` 个点；
+- 每个点生成前/后两层顶点，形成圆柱侧面；
+- 前面圆心与内外圈之间生成环形端面；
+- 内圈到外圈之间生成第二 submesh，作为接收器发光环；
+- 半圆/四分之一圆只生成可见扇区，背面不生成几何。
 
-和普通锁一样，特殊锁的盖体也是实体障碍，会阻断射到中心区域的光线；顶面的普通器件必须放在锁的外圈之外。
+放置时，`ReceiverPivot` 计算贴墙点/墙角点，网格的圆心就是该 pivot，因此接收器的“半圆”正好贴在墙面上。`localScale` 设置为：
 
-### 关卡数据
+```text
+(diameter, diameter, depth)
+```
 
-使用JSON定义各个器件的初始位置、各个器件的可选转性和旋转角度限制、各个器件的可平移性和平移范围限制、各个接收器的颜色、各个器件解锁所需点亮的颜色等等。
+例如直径 `0.066`，深度 `0.066`。
 
-## 需要体现的知识
+光学判定使用的是 `LaserReceiver.HitCenter` 和 `HitRadius`，其中 `faceRadius` 来自 JSON 的 `size.x / 2`；只有在没有显式半径时才退回到网格包围盒。视觉网格和光学判定是两套数据，但共享同一组尺寸参数。
 
-1. 光线在不同光学器件中发生的变化；
-2. 整个“盒子”在三维空间下的变换；
-3. “盒子”在摄像机光源下材质的渲染；
-4. 空间想象力、关卡设计能力和关卡数据结构化的能力；
+#### 滤光片 `FilterMesh`
 
-## 预期实现的初版特征和终版特征
+滤光片是一个“圆角薄板”，不是简单 Cube。做法是标准的圆角盒投影：
 
-### 初版
+1. 先构造单位立方体六个面的采样网格；
+2. 在每条棱附近插入密集的圆角采样带；
+3. 对每个采样点：
+   - `nearest = clamp(p, -inner, inner)`；
+   - `delta = p - nearest`；
+   - `scaled = delta / radii`；
+   - 投影到圆角盒表面；
+   - 法线取 `normalize(scaled / radii)`；
+4. 最后逐三角形检查绕序，保证法线朝外。
 
-1. “盒子”的外壳和内胆结构完整；
-2. 每个面至少有一个光线发射器和一个接收器，并可根据关卡放置额外的发射器/接收器、光学器件与墙体；
-3. 主要光学器件包括：滤光片、平面镜、凸面镜、凹面镜、凸透镜、三棱镜；玻璃砖已删除，不再实现。第六个面可以使用重复器件或后续补充；
-4. 初版使用简单材质/颜色区分器件，不使用 PBR；光线用不同颜色的线条来表示；
-5. 鼠标点选器件；选中后沿允许轴平移，旋转只允许绕子谜题面法线；方向以摄像机参考系为准，禁止旋转由关卡 JSON 控制。
-6. 可以使用鼠标拖动来旋转整个“盒子”，摄像机不动。
+参数：
 
-### 终版
+```text
+DefaultCornerRadius = 0.0015（世界单位）
+FilletSegments = 6
+FlatSegments = 2
+```
 
-1. 满足初版的所有基础条件；
-2. 画面中所有的元素都有着各自的材质；
-3. 开发者使用JSON来设计关卡，游戏开始时从JSON加载关卡；
+网格仍保持在单位立方体内，实际尺寸由 Transform 的 `localScale` 决定，例如 `0.02 × 0.215 × 0.08`。这样原有的光学薄板判定和包围盒都不受影响。
+
+#### 平面镜与凹面镜
+
+- 平面镜：直接使用内置 `Cube`，缩放成 `0.02 × 0.1075 × 0.1` 的薄板。
+- 凹面镜：`ConcaveMirrorMesh` 生成一段圆弧棱柱。
+
+凹面镜算法：
+
+```text
+半孔径 halfAperture = min(aperture/2, radius*0.98)
+半角 beta = asin(halfAperture / radius)
+圆心 (-radius, 0, 0)
+角度从 -beta 到 +beta 采样
+前表面半径 = radius
+后表面半径 = radius + thickness
+沿 Z 轴挤出 ±depth/2
+```
+
+每段生成四个面：前弧面、后弧面、外缘、内缘；两端再补端盖。最后 `RecalculateNormals()`，所以凹面是平滑着色。
+
+#### 三棱镜 `PrismMesh`
+
+三棱镜是等边三角形截面的直棱柱：
+
+```text
+截面：a = (-w/2, -h/3)
+      b = (+w/2, -h/3)
+      c = (0, +2h/3)
+沿 Z 轴挤出 ±d/2
+```
+
+一共 6 个顶点、8 个三角形：前后两个三角端面 + 三个矩形侧面（每个拆成两个三角形）。枢轴放在三角形重心附近，保证旋转时视觉和光学截面一致。
+
+默认尺寸来自 JSON：
+
+```text
+0.16 × 0.138564 × 0.1
+```
+
+其中 `0.138564` 即底边 `0.16` 的等边三角形高度 `0.16 × √3 / 2`。
+
+#### 透镜 `OliveLens`
+
+透镜不是代码生成的，而是预制网格 `Assets/Meshes/OliveLens.asset`：
+
+```text
+96 个顶点，564 个索引（188 个三角形）
+包围盒：x ±0.025，y ±0.1075，z ±0.04
+```
+
+它是一个“橄榄形”柱面透镜的视觉网格。放置时只缩放 Y：
+
+```csharp
+scale = (1, aperture / 0.215, 1)
+```
+
+这样视觉孔径与 JSON 的 `aperture` 保持一致。
+
+但要注意：光学上的焦距 `focalLength` 是独立参数，不是从网格形状推导出来的。`LaserLens.TryRefract` 使用的是薄透镜近似，网格只负责视觉。
+
+#### 锁、指示灯、总锁
+
+- 锁体/锁盖：`CylinderMesh.Unit`，96 段圆柱；
+- 小型锁顶部指示灯：`SphericalCapMesh.Unit`，球冠，24 段 × 6 环，冠高为球半径的一半；
+- 总锁：环形底座 + 锁盖 + 灯环，环网格 96 段；
+- `⊙` 按钮贴花：`TopLockMechanism.CreateSymbolQuad()`，4 顶点、2 三角形、UV 0..1；
+- 脉冲光圈：同一个 quad，靠 Shader 的 `_InnerRadius / _OuterRadius` 画圆环。
+
+#### 外壳和包边
+
+- `Shell`：内置 Cube，缩放 `1.1`；
+- `Liner`：内置 Cube，缩放 `0.9`；
+- `InnerShell`：运行时复制 Shell 的网格与材质，缩放 `0.95`，制造“壁厚”；
+- `AluminumEdging`：`ShellAluminumEdgingMesh` 程序化生成的一圈包边，参数为半边长 `0.5`、带宽 `0.0909`、板厚 `0.012`、圆角 `0.018`。
+
+### 2.3 网格工程约定
+
+1. **法线**：基本都调用 `RecalculateNormals()`；内置 Cube 除外。
+2. **UV**：大多数网格不需要 UV。只有 `EndSymbol` 的 quad、`PulseRing` 的 quad、`LineRenderer` 光束需要 UV；发射器设置了空 UV。
+3. **枢轴**：
+   - 三棱镜在截面重心；
+   - 接收器在贴墙点；
+   - 凹面镜在圆弧中心偏移处；
+   - 透镜在包围盒中心。
+4. **视觉与光学分离**：
+   - 镜面、透镜、棱镜的光学参数来自 JSON，不依赖网格顶点；
+   - 接收器的光学半径优先用 `size.x / 2`；
+   - 网格包围盒只在没有显式参数时作为兜底。
+5. **碰撞体**：发射器/接收器用 CapsuleCollider，透镜/滤光片/镜子/棱镜用 BoxCollider；碰撞体只服务鼠标拾取，不参与光学求交。
+
+---
+
+## 3. Shader 细节与应用方式
+
+### 3.1 Shader 的应用链路
+
+所有材质集中在 `Assets/Resources/LevelAssets.asset`：
+
+```csharp
+public Material[] materials;
+public Mesh lensMesh;
+
+public Material FindMaterial(string materialName)
+```
+
+`DeviceConfigLoader` 通过 `FindMaterial("名字")` 取材质，再按器件类型分配：
+
+| 对象 | 材质 |
+| --- | --- |
+| 外壳 `Shell` | `BoxShell` → `Lox/AcrylicGlass` |
+| 内胆 `Liner` | `SatinGlassLiner` → `Lox/SatinFrostedGlass` |
+| 边界墙 | `SatinGlassWall` → `Lox/SatinFrostedGlass` |
+| 发射器外壳 | `FrostedAluminumEdge` → `Lox/FrostedAluminum` |
+| 发射器发光部 | `Beam_<color>` 或 `Device_<color>` |
+| 接收器外壳 | `FrostedAluminumEdge` |
+| 接收器发光环 | 运行时复制 `Beam_W`，改 `_Color` |
+| 透镜 | `Lens` → `Lox/AcrylicGlass` |
+| 滤光片 | `Filter_<color>` → `Lox/AcrylicGlass` |
+| 平面镜 / 凹面镜 | `Mirror` → 内置 `Standard` |
+| 三棱镜 | 运行时复制 `Lens`，改名 `Prism_Acrylic`，调整颜色/透明度 |
+| 锁体 | `LockBase` → `Lox/SatinFrostedGlass` |
+| 指示灯 | `Lamp` → 内置无光照 Shader + `LampGlow` 加色光晕 |
+| 光束 | `Beam_<color>` 内置无光照 + `BeamGlow` 加色光晕 |
+| 选中轮廓 | `SelectionGlow` |
+| 通关按钮底座 | `ButtonBase_Aluminum` → `Lox/FrostedAluminum` |
+| 通关按钮 | `Button_Green` → `Lox/SatinFrostedGlass` |
+| `⊙` 贴花 | `EndSymbol` |
+| 脉冲光圈 | `PulseRing` |
+
+运行时还会创建一些材质实例：
+
+- 接收器发光环：`ReceiverGlow_<color>`；
+- 三棱镜：`Prism_Acrylic`；
+- 每段光束：复制 `Beam_<color>`，再 `SetColor("_Color", 段颜色)`；
+- 锁体和锁盖：复制 `LockBase`；
+- 指示灯颜色：用 `MaterialPropertyBlock` 改 `_Color`，避免为每盏灯实例化材质；
+- 脉冲光圈：用 `MaterialPropertyBlock` 改 `_InnerRadius / _OuterRadius / _Color`。
+
+双 submesh 的对象通过：
+
+```csharp
+renderer.sharedMaterials = new[] { 外壳材质, 发光材质 };
+```
+
+### 3.2 九个 Shader 一览
+
+| Shader | 类型/混合 | 主要用途 | 关键技术 |
+| --- | --- | --- | --- |
+| `Lox/AcrylicGlass` | 透明，Alpha + Additive 两 Pass | 外壳、滤光片、透镜、三棱镜 | Fresnel、边缘距离遮罩、Cubemap 反射、双 Pass |
+| `Lox/SatinFrostedGlass` | 不透明 | 内胆、边界墙、锁体、绿色按钮 | Wrap Diffuse、值噪声、Blinn-Phong、Fresnel Sheen |
+| `Lox/FrostedAluminum` | 不透明，Cull Off | 发射器外壳、包边、按钮底座 | 金属/漫反射拆分、Env LOD、Fresnel |
+| `Lox/Lens` | 透明，Alpha | 备用透镜材质 | 纯色无光照 |
+| `Lox/BeamGlow` | 加色 | 光束外发光 | UV.y 横向衰减 |
+| `Lox/LampGlow` | 加色 | 指示灯外发光 | Fresnel 边缘光 |
+| `Lox/SelectionGlow` | 透明 + 模板 | 选中轮廓 | Stencil 遮罩 + 屏幕空间扩张 |
+| `Lox/EndSymbol` | 透明，Alpha | `⊙` 贴花 | 纹理采样、ZTest LEqual |
+| `Lox/PulseRing` | 透明，Alpha | 通关脉冲环 | UV 径向 smoothstep |
+
+### 3.3 重点 Shader 拆解
+
+#### `Lox/AcrylicGlass`：亚克力外壳
+
+这是项目里最“图形学”的 Shader，包含两个 Pass。
+
+**Pass 1：AcrylicSurface**
+
+渲染状态：
+
+```text
+Queue = Transparent
+Blend SrcAlpha OneMinusSrcAlpha
+ZWrite Off
+Cull Off
+```
+
+核心计算：
+
+```hlsl
+float fresnel = pow(1.0 - saturate(dot(n, v)), _FresnelPower);
+
+// 到最近棱边的距离：单位立方体局部坐标下，
+// d = 0.5 - abs(localPos)，三个分量中最小的必为 0，
+// 中间值就是“到当前面最近棱边”的距离。
+float edgeDistance = EdgeDistance(localPos);
+
+float core = 1 - smoothstep(0, _EdgeCoreWidth, edgeDistance);
+float halo = 1 - smoothstep(0, _EdgeHaloWidth, edgeDistance);
+float band = 1 - smoothstep(0, _ThicknessWidth, edgeDistance);
+```
+
+颜色：
+
+```hlsl
+color  = _Color * (ambient + 0.04);
+color += env * _ReflectionStrength * (0.04 + fresnel * 0.7);
+color += _Color * (core * 0.18 + halo * 0.06 + band * _ThicknessGlow);
+```
+
+Alpha：
+
+```hlsl
+alpha  = _BaseAlpha;
+alpha += fresnel * _FresnelAlpha;
+alpha += core * _EdgeAlpha + halo * _EdgeAlpha * 0.45;
+alpha += band * _ThicknessAlpha;
+```
+
+效果是：正面几乎全透明，只在轮廓边缘、棱边和菲涅尔角度出现亮边；环境反射让玻璃有“厚度感”。
+
+**Pass 2：AcrylicHighlight**
+
+```text
+Blend One One
+Cull Back
+ZWrite Off
+```
+
+这是加色高光 Pass：
+
+```hlsl
+spec = pow(saturate(dot(n, h)), _Glossiness);
+color = _LightColor0.rgb * spec * _SpecularStrength;
+color += _Color.rgb * (core * _EdgeGlow + halo * _EdgeGlow * 0.3 + ...);
+```
+
+为什么需要两个 Pass：
+
+- 主体 Pass 的 Alpha 很低，单独看几乎不可见；
+- 高光 Pass 用加色叠加，让反射和边缘光在透明表面上仍然醒目；
+- 两种混合模式分开，比在一个 Pass 里同时做透明和加色更容易控制。
+
+**工程约束**：`EdgeDistance` 假设网格是单位立方体（局部坐标 `[-0.5, 0.5]`）。外壳、内胆、内层壳都用内置 Cube 且等比缩放，所以成立；如果以后换成非单位网格，边缘亮边会算错。
+
+#### `Lox/SatinFrostedGlass`：缎面磨砂玻璃
+
+不透明 Pass，核心是“磨砂感”：
+
+```hlsl
+// 平滑值噪声
+float grain = FrostNoise(grainPos * _GrainScale) - 0.5;
+
+// Wrap Diffuse：让背光面不至于全黑
+float diffuse = saturate((NdotL + _Wrap) / (1 + _Wrap));
+diffuse = saturate(diffuse + grain * _Grain);
+```
+
+`grainPos` 在顶点阶段由 `v.vertex.xyz * objectScale` 得到，其中 `objectScale` 取 `unity_ObjectToWorld` 三个基向量的长度。这样噪声固定在物体表面，盒子旋转时颗粒不会相对表面“流动”；乘世界缩放则保证非均匀缩放的对象（例如边界墙）仍有接近世界尺度的颗粒密度。
+
+光照组合：
+
+```hlsl
+float3 ambient = ShadeSH9(float4(n, 1));
+float3 color = base * (ambient + _LightColor0.rgb * diffuse * 0.9);
+
+// 宽而弱的高光
+float gloss = lerp(6, 80, _Smoothness * _Smoothness);
+float spec = pow(NdotH, gloss) * _SpecularStrength;
+
+// 菲涅尔薄雾
+float fresnel = pow(1 - saturate(NdotV), 5) * _Sheen;
+color += _LightColor0.rgb * (spec + fresnel) * (0.5 + 0.5 * base);
+```
+
+`FrostHash` + 三线性插值实现 3D 值噪声，不依赖贴图。
+
+噪声采样空间从早期版本的世界坐标改成了“对象局部坐标 × 世界缩放”，因此磨砂颗粒固定在材料表面，旋转盒子时不再相对表面滑动。
+
+#### `Lox/FrostedAluminum`：磨砂铝合金
+
+不透明，`Cull Off`（因为包边由多段盒子拼接，双面渲染更稳）。
+
+光照拆分：
+
+```hlsl
+diffuse = (1 - _Metallic) * 0.8;
+color  = base * (ambient * (1 - _Metallic) + light * NdotL * diffuse);
+color += light * spec * base * lerp(0.35, 1.0, _Metallic);
+color += env * _ReflectionStrength * (base * _Metallic + 0.03) * (0.25 + fresnel);
+```
+
+高光指数和反射 LOD 都由 `_Smoothness` 控制：
+
+```hlsl
+gloss = lerp(10, 120, _Smoothness * _Smoothness);
+envLOD = lerp(6, 1, _Smoothness);
+```
+
+这是典型的“简化 PBR”：用 Blinn-Phong 代替 GGX，用 Cubemap LOD 代替粗糙度卷积。
+
+#### `Lox/BeamGlow`：光束外发光
+
+非常短，但很实用：
+
+```hlsl
+Blend SrcAlpha One
+ZWrite Off
+Cull Off
+
+float edge = saturate(1 - abs(uv.y * 2 - 1));
+float alpha = edge * edge * _Color.a;
+```
+
+`LineRenderer` 会把线宽方向映射到 UV.y，所以这个 Shader 能让光束中心亮、两侧渐隐。它不需要纹理，也不需要法线。
+
+#### `Lox/LampGlow`：指示灯外发光
+
+```hlsl
+float facing = saturate(dot(n, v));
+float alpha = pow(1 - facing, 2.5) * _Color.a;
+```
+
+典型的 Fresnel 边缘光：正对相机的地方透明，边缘更亮，形成“球冠外的一圈光晕”。
+
+#### `Lox/SelectionGlow`：选中轮廓
+
+两个 Pass：
+
+1. **SilhouetteMask**：`ColorMask 0`，只写 Stencil，把物体覆盖的像素标记为 `2`；
+2. **SilhouetteOutline**：`Stencil Comp NotEqual`，只在物体外部绘制。
+
+顶点阶段做屏幕空间扩张：
+
+```hlsl
+float4 clip = UnityObjectToClipPos(v.vertex);
+float4 pivot = UnityObjectToClipPos(float4(0,0,0,1));
+
+float2 dir = clip.xy/clip.w - pivot.xy/pivot.w;
+dir = normalize(dir);
+
+float pixelScale = _ScreenParams.y / 1080.0;
+clip.xy += dir * (_OutlineWidth * pixelScale * 2.0 / _ScreenParams.xy) * clip.w;
+```
+
+这样轮廓宽度在不同分辨率下保持约 `3px`，而不是随物体远近变化。方向是“从物体原点到顶点的屏幕方向”，不是真正的法线扩张，但对紧凑器件足够。
+
+#### `Lox/EndSymbol`：`⊙` 贴花
+
+```hlsl
+Cull Off
+Lighting Off
+ZWrite Off
+ZTest LEqual
+Blend SrcAlpha OneMinusSrcAlpha
+
+color = tex2D(_MainTex, uv) * _Color;
+```
+
+`ZTest LEqual` 保证贴花不会穿透按钮表面；`ZWrite Off` 避免影响后续透明物体。
+
+#### `Lox/PulseRing`：脉冲光圈
+
+```hlsl
+float2 p = uv * 2 - 1;
+float r = length(p);
+
+float inner = smoothstep(_InnerRadius - feather, _InnerRadius + feather, r);
+float outer = 1 - smoothstep(_OuterRadius - feather, _OuterRadius + feather, r);
+float alpha = inner * outer * _Color.a;
+```
+
+用一张 quad 画圆环，`TopLockPulseRings` 每帧通过 `MaterialPropertyBlock` 改内外半径和透明度，形成从按钮边缘向外扩散并渐隐的效果。
+
+### 3.4 渲染状态与顺序
+
+| 类别 | Queue | ZWrite | Blend |
+| --- | --- | --- | --- |
+| 内胆、墙体、锁体、器件、镜子 | Geometry | On | Opaque |
+| 亚克力、透镜、滤光片 | Transparent (3000) | Off | Alpha |
+| 光束、灯光晕 | Transparent | Off | Additive |
+| `⊙` 贴花、脉冲环 | Transparent | Off | Alpha + ZTest LEqual |
+| 选中轮廓 | Transparent+10 | Off | Alpha + Stencil |
+
+工程上的注意点：
+
+- 所有透明物体都关闭深度写入，依靠 Queue 和渲染顺序；
+- 加色光晕不写深度，彼此叠加会变亮；
+- `EndSymbol` 和 `PulseRing` 用 `ZTest LEqual`，所以会被按钮正确遮挡；
+- 没有后处理 Bloom，光晕完全由几何 + 加色 Shader 模拟；
+- 没有阴影贴图，所以画面主要靠环境光、方向光高光和反射 Cubemap 撑起立体感；
+- 所有 Shader 都是 Built-in Render Pipeline 的 `ForwardBase`，没有 URP/HDRP，也没有 Shader Graph。
+
+### 3.5 图形学要点清单
+
+1. **程序化网格**：参数化圆柱/圆环、扫掠、挤出、圆角盒投影、球冠。
+2. **坐标系统**：面内二维 `(x,y)` + 面法线 `z`，再通过 `BoxRoot` 变换到世界。
+3. **光照模型**：Lambert、Blinn-Phong、Wrap Diffuse、Fresnel、SH 环境光、Cubemap 反射。
+4. **透明渲染**：Alpha Blend 与 Additive Blend 的分工，`ZWrite Off` 的代价。
+5. **模板缓冲**：用 Stencil 做“只画轮廓外部”的选中描边。
+6. **屏幕空间扩张**：在裁剪空间沿屏幕方向偏移顶点，实现分辨率无关的描边。
+7. **程序化噪声**：3D 值噪声做磨砂颗粒，不依赖纹理。
+8. **贴花与深度测试**：`ZTest LEqual` 让 `⊙` 正确贴在按钮表面。
+9. **无后处理光晕**：用加色几何和 Fresnel 边缘光模拟 Bloom。

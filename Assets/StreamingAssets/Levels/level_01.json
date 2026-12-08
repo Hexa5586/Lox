@@ -323,12 +323,12 @@
       "rotation": 0,
       "size": { "x": 0.066, "y": 0.066, "z": 0.066 },
       "castShadows": true,
-      "movable": true,
-      "moveMin": -0.43,
-      "moveMax": 0.43,
-      "rotatable": true,
-      "rotationMin": -360,
-      "rotationMax": 360
+      "movable": false,
+      "moveMin": 0,
+      "moveMax": 0,
+      "rotatable": false,
+      "rotationMin": 0,
+      "rotationMax": 0
     },
     {
       "id": "receiver.G",

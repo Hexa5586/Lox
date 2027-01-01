@@ -6,12 +6,9 @@ public class TopLockLamp : MonoBehaviour
     private const float GlowShellScale = 1.5f;
     private const float GlowAlpha = 0.3f;
 
-    private static bool goalLampsOff;
-
     [SerializeField] private string colorId;
     [SerializeField] private Color litColor = Color.white;
     [SerializeField] private Color offColor = new Color(0.12f, 0.12f, 0.12f, 1f);
-    [SerializeField] private bool goalLamp;
 
     private static Material glowMaterial;
     private static bool warnedNoGlow;
@@ -39,30 +36,11 @@ public class TopLockLamp : MonoBehaviour
 
     public void MarkAsGoalLamp()
     {
-        goalLamp = true;
-        isLit = !goalLampsOff;
+        isLit = true;
 
         if (targetRenderer != null)
         {
             ApplyColor();
-        }
-    }
-
-    public static void SetGoalLampsOff(bool off)
-    {
-        goalLampsOff = off;
-
-        if (!off)
-        {
-            return;
-        }
-
-        foreach (TopLockLamp lamp in FindObjectsOfType<TopLockLamp>())
-        {
-            if (lamp != null && lamp.goalLamp)
-            {
-                lamp.SetLit(false);
-            }
         }
     }
 
@@ -125,11 +103,6 @@ public class TopLockLamp : MonoBehaviour
 
     public void SetLit(bool lit)
     {
-        if (goalLamp && goalLampsOff)
-        {
-            lit = false;
-        }
-
         isLit = lit;
 
         if (targetRenderer == null)

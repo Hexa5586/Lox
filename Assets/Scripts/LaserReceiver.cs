@@ -4,8 +4,6 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class LaserReceiver : MonoBehaviour
 {
-    private static readonly List<LaserReceiver> Active = new List<LaserReceiver>();
-
     private const float HitPadding = 0.004f;
 
     [SerializeField] private string colorId;
@@ -15,6 +13,7 @@ public class LaserReceiver : MonoBehaviour
 
     private readonly List<LightColor> beams = new List<LightColor>(4);
     private BellRingSound70Audio bellAudio;
+    private LevelBox levelBox;
     private bool receiving;
 
     public string ColorId => colorId;
@@ -83,21 +82,6 @@ public class LaserReceiver : MonoBehaviour
         return Mathf.Abs(Mathf.DeltaAngle(hitDegrees, inwardDegrees)) <= halfAngle + 0.01f;
     }
 
-    public static bool IsColorLit(string targetColorId)
-    {
-        for (int i = 0; i < Active.Count; i++)
-        {
-            LaserReceiver receiver = Active[i];
-
-            if (receiver != null && receiver.receiving && receiver.colorId == targetColorId)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public void Configure(string id, TopLockLamp targetLamp, float radius = -1f, Vector2 mountPivot = default)
     {
         colorId = id;
@@ -123,9 +107,15 @@ public class LaserReceiver : MonoBehaviour
 
     private void OnEnable()
     {
-        if (!Active.Contains(this))
+        levelBox = GetComponentInParent<LevelBox>();
+
+        if (levelBox != null)
         {
-            Active.Add(this);
+            levelBox.RegisterReceiver(this);
+        }
+        else
+        {
+            Debug.LogWarning($"[LaserReceiver] {name} has no LevelBox ancestor.");
         }
 
         beams.Clear();
@@ -138,7 +128,12 @@ public class LaserReceiver : MonoBehaviour
 
     private void OnDisable()
     {
-        Active.Remove(this);
+        if (levelBox != null)
+        {
+            levelBox.UnregisterReceiver(this);
+            levelBox = null;
+        }
+
         beams.Clear();
         SetReceiving(false);
     }

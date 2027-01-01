@@ -10,7 +10,7 @@
 
 ### 1.1 场景的组织方式
 
-唯一场景是 `Assets/Scenes/Main.unity`，并在 `ProjectSettings/EditorBuildSettings.asset` 中启用。相机、平行光、盒子骨架、24 段边界墙都是场景里序列化好的；只有谜题器件、光束、锁、外壳内层和铝合金包边是运行时生成。
+当前关卡场景是 `Assets/Scenes/Level01.unity`，并在 `ProjectSettings/EditorBuildSettings.asset` 中启用；后续关卡使用并列的独立 `LevelXX.unity` 场景。场景里序列化好相机、平行光、输入管理与 `LevelController`；盒子骨架与 24 段边界墙位于预制体 `Assets/Prefabs/LevelBoxCube.prefab`，由 `LevelController` 在运行时实例化；谜题器件、光束、锁和外壳内层是运行时生成，铝合金包边固化在预制体中。
 
 实际层级（局部变换已换算到世界）：
 
@@ -18,7 +18,7 @@
 BoxRoot                localRot = -90° X, localScale = 5
 ├─ Shell               Cube, localScale = 1.1  → 世界尺寸 5.5
 │   ├─ InnerShell      运行时生成，0.95 × Shell，模拟亚克力壁厚
-│   └─ AluminumEdging  运行时生成，程序化铝合金包边
+│   └─ AluminumEdging  预制体内固化的程序化铝合金包边
 ├─ Liner               Cube, localScale = 0.9  → 世界尺寸 4.5
 └─ Faces
    ├─ front   local (0, 0, +0.45) → 世界 (0, +2.25, 0)，法线 +Y
@@ -31,7 +31,7 @@ BoxRoot                localRot = -90° X, localScale = 5
 
 每个 `face` 下有两个子节点：
 
-- `Puzzle`：运行时由 `DeviceConfigLoader` 生成器件；
+- `Puzzle`：运行时由 `LevelController` 调用 `DeviceConfigLoader.BuildLevel` 生成器件；
 - `BoundaryWalls`：4 段边界墙，六面共 24 段。
 
 这里有一个容易看错、但值得说明的点：

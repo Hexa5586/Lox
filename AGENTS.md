@@ -110,7 +110,7 @@
 - 滤光片不折射、不反射，只做分量吸收；打到极窄面时阻断。
 - 凹面镜按圆弧法线反射，只在真实可见圆弧范围内求交；凹面朝向光线进入的一侧，背面吸收；曲率固定。
 - 子谜题逻辑二维；默认**没有跨面光路**。
-- 接收器颜色全局唯一；每个 `colors` 颜色恰好一个接收器。
+- 接收器颜色在当前关卡/当前盒子内唯一；每个 `colors` 颜色恰好一个接收器；接收器状态按 `LevelBox` 实例隔离，不使用跨关卡全局静态列表。
 - 接收器只匹配拟合后的调色板颜色，**亮度不敏感**。
 - 混色流程：平均亮度 → 每束光归一化到满亮度 → 等权混色 → 拟合调色板 → 乘平均亮度。
 - 无法拟合到调色板时，退化为对应平均亮度的白色。
@@ -149,11 +149,11 @@
 
 ## 7. 当前项目状态
 
-当前状态：Tuanjie 工程已存在，`Assets/Scenes/Main.unity` 可运行并可构建 Windows 播放器。
+当前状态：Tuanjie 工程已存在，`Assets/Scenes/Level01.unity` 通过 `LevelController` 实例化 `Assets/Prefabs/LevelBoxCube.prefab`，可运行并可构建 Windows 播放器。
 
 已实现：
 
-- 盒子无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时内层壳表现壁厚、带圆角的磨砂铝合金包边）/缎面磨砂玻璃内胆、六个 `FaceRoot`、24 段边界墙（`#777777`，与内胆共用 `Lox/SatinFrostedGlass`）。
+- 盒子结构固定为预制体 `LevelBoxCube`（由 `Level01.unity` 的 `LevelController` 在运行时实例化，后续关卡共用同一逻辑结构并可换用预制体变体）：无色透明亚克力外壳（`Lox/AcrylicGlass`，预制体内的 `AcrylicShellThickness` 运行时生成内层壳表现壁厚、带圆角的磨砂铝合金包边）/缎面磨砂玻璃内胆、六个 `FaceRoot`、24 段边界墙（`#777777`，与内胆共用 `Lox/SatinFrostedGlass`）；`LevelBox` 负责当前盒子内的接收器注册与颜色点亮查询。
 - 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、5 面平面镜（1 面可移动、4 面固定）、5 段不可点选墙、顶面总锁底座、6 盏环灯和 1 盏中心白灯，均由关卡 JSON 在运行时生成。
 - 点选、`#ffff77` 二维轮廓描边（stencil 遮罩 + 屏幕空间扩张）、沿受限轴移动/旋转（摄像机参考系）、盒子拖动/吸附/数字键盘旋转；开始拖动盒子会取消当前选中。锁和灯也可分别点选，只显示右下角说明，不参与平移/旋转。
 - 简化面内激光：接收器、平面镜/凹面镜反射、墙体阻挡、柱面凸透镜折射、三棱镜 R/G/B 分光。
@@ -166,12 +166,12 @@
 - 黄面（right）关卡：左侧白色光源、G+B 锁住的顶部白色光源、右下角青色光源、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、G+C 接收器、G+C 锁的黄色接收器。
 - bottom 面调色台：3 个可移动/可旋转白色发射器、中心可旋转三棱镜（Y+M 锁）、顶部 C/M/Y 滤光片、底部 B+Y / B+C 局部接收器与中间的红色全局接收器（绑定顶面 R 灯）；M 滤光片保留，G+M 接收器已删除。
 - top 面正方形反射环：白色发射器（B+Y 锁）、B+C 锁的对角镜、M/C 锁的两面角镜、白色接收器和总锁中心白灯；四把锁全开后白光绕环进入接收器。
-- 完整关卡几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、14 条光束、6 盏环灯和 1 盏中心白灯；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`DeviceConfigLoader` 在 `Start` 中生成。编辑器里 `Puzzle` 为空是正常状态，Play 后才有内容。
+- 完整关卡几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、14 条光束、6 盏环灯和 1 盏中心白灯；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`LevelController` 在 `Start` 中实例化 `LevelBoxCube` 并把盒子根节点显式交给 `DeviceConfigLoader.BuildLevel` 生成内容，不再通过 `GameObject.Find("BoxRoot")` 查找场景对象。关卡场景只保留摄像机、方向光、`DeviceSelector` 与 `LevelController`；编辑器里盒子的 `Puzzle` 为空是正常状态，Play 后才有内容。
 - IMGUI 左下角键位提示（粗体、加大行距），使用 `Assets/Resources/Icons/` 下的 PNG 图标；鼠标左键项始终显示，选中后按可平移/可旋转状态追加对应行。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯显示名称、描述和颜色配方；文案集中在 `DeviceInfoCatalog`，颜色名与配方集中在 `ColorCatalog`。
 - 计时/重开/通关 UI（`GameFlowUI`）：右上角计时器（粗体微软雅黑 `#999999`，`mm:ss.cc`）、左上角 `Pause.png` 暂停按钮（点击弹出二级弹窗，内含从左到右的 `Exit`、`Restart`、占位 `Settings`、`Resume` 四个 100×100 图标按钮）；`Exit` 弹出同风格确认窗口，确认后退出游戏；`Resume` 关闭弹窗；总锁所有指示灯熄灭后计时停止，总锁开盖并露出 `⊙` 按钮，抬起左键后弹出“你赢了！”对话框并显示用时；“确定”和“重新开始”都会重载场景、清零计时并重新等待输入。
-- 方向光阴影：`LevelShadowController` 启用软阴影（强度 0.45、阴影距离 16、2 级级联分割 0.5625、近裁剪 0.1、Bias 0.01 / Normal Bias 0.05）；场景方向光俯角由 -50° 下移到 -45°（世界 right 轴旋转 -5°，保持偏航与 roll）；不透明器件（发射器、接收器、镜面、固定墙、普通锁体/锁盖、总锁底座环/锁盖/按钮底座/按钮）、铝包边 `Shell/AluminumEdging`、`BoundaryWalls` 与内胆 `Liner` 投射并接收阴影，透明亚克力外壳 `Shell`（除铝包边外）不投影也不接收，总锁指示灯与贴花/光环、透明器件（透镜、三棱镜、滤光片）不参与阴影；`Lox/SatinFrostedGlass` 用 9-tap 宽 PCF 采样使磨砂内胆上的阴影边缘羽化，`Lox/FrostedAluminum` 增加标准阴影接收与 ShadowCaster。
-- 背景：`Resources/Textures/Level1Bg1080.png`（源图强制拉伸为 1920×1080）由 `LevelBackgroundScroller` 用独立正交背景摄像机 + 全屏 Quad 渲染在主摄像机之后/场景盒子之下；双线性过滤、水平 `Repeat`，图片高度始终等于窗口高度，每 90 秒向左滚动一个完整图宽并循环；主摄像机使用 Depth Only 清屏且排除背景层；暗角在背景着色器中按屏幕宽高比计算，只压暗背景层四角。
+- 方向光阴影：`LevelShadowController` 启用软阴影（强度 0.45、阴影距离 16、2 级级联分割 0.5625、近裁剪 0.1、Bias 0.01 / Normal Bias 0.05）；场景方向光俯角由 -50° 下移到 -45°（世界 right 轴旋转 -5°，保持偏航与 roll）；`LevelController` 实例化盒子后调用 `LevelShadowController.ApplyToBox`，按盒子根节点归类的 `Shell/AluminumEdging`、`BoundaryWalls`、内胆 `Liner` 投射并接收阴影，透明亚克力外壳 `Shell`（除铝包边外）不投影也不接收；不透明器件（发射器、接收器、镜面、固定墙、普通锁体/锁盖、总锁底座环/锁盖/按钮底座/按钮）投射并接收阴影，总锁指示灯与贴花/光环、透明器件（透镜、三棱镜、滤光片）不参与阴影；`Lox/SatinFrostedGlass` 用 9-tap 宽 PCF 采样使磨砂内胆上的阴影边缘羽化，`Lox/FrostedAluminum` 增加标准阴影接收与 ShadowCaster。
+- 背景：`LevelBackgroundScroller` 用独立正交背景摄像机 + 全屏 Quad 渲染在主摄像机之后/场景盒子之下；双线性过滤、水平 `Repeat`，图片高度始终等于窗口高度，按关卡配置的周期（当前 `Level01` 使用 `Resources/Textures/Level1Bg1080.png`、90 秒、`_VignetteStart = 0.35`、`_VignetteStrength = 0.75`）向左滚动一个完整图宽并循环；主摄像机使用 Depth Only 清屏且排除背景层；暗角在背景着色器中按屏幕宽高比计算，只压暗背景层四角。每关背景在场景的 `LevelController` 上独立配置（贴图、滚动周期、暗角起点与强度），切换或重载场景时重置并应用。
 - 音频：`AmbientGroove` 全局循环 BGM；`RatchetLoop50`/`RatchetLoop30`/`StoneSlabLoop60`/`ClickSound100` 交互音效；接收器激活时播放一次 `BellRingSound70`（源音频响度乘以 0.7 后烘焙进文件，`AudioSource.volume = 1.0`）（`LaserReceiver` 仅在未激活→激活时触发）。从 2026-12-31 起，新音频的响度一律直接烘焙到音频文件，不再用 `AudioSource.volume` 调整。
 - 调试作弊：任意时刻输入 `↑↑↓↓←→←→BABA` 熄灭顶锁所有灯（含中心白灯），并直接进入通关状态、露出 `⊙` 按钮；重开恢复。
 - 窗口模式：默认全屏；`F11` / `Alt+Enter` 切换全屏与可缩放的 `1600x900` 窗口。

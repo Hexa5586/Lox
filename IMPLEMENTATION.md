@@ -56,7 +56,7 @@
 
 **已实现：**
 
-- Tuanjie `2022.3.62t18` 工程、`Main.unity`、Windows x86_64 构建。
+- Tuanjie `2022.3.62t18` 工程、`Level01.unity`、`Assets/Prefabs/LevelBoxCube.prefab`、Windows x86_64 构建；每关使用独立 `LevelXX.unity` 场景并由 `LevelController` 实例化盒子预制体。
 - 无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时双层壳表现壁厚、场景固化的 `Lox/FrostedAluminum` 磨砂铝合金包边）、`#bbbbbb` 缎面磨砂玻璃内胆、六个 `FaceRoot`。
 - 24 段边界墙（`#777777`）；固定墙、平面镜和凹面镜由关卡 JSON 生成。
 - 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、5 面平面镜（1 面可移动、4 面固定）、5 段不可点选墙、顶面总锁底座、6 盏环灯和 1 盏中心白灯。
@@ -64,13 +64,13 @@
 - 简化面内激光：接收器、平面镜反射、墙体阻挡、柱面凸透镜折射、三棱镜 R/G/B 分光。
 - 颜色核心：16 色 `Palette`、`LightColor`/`MixResult`、混色与调色板拟合（`ColorMath`）。
 - 三棱镜：`LaserPrism` + `PrismMesh`，等边三角直棱柱；白光/复合光进入时按 R/G/B 分量拆成独立分支，每个分量使用独立折射率并支持全反射。
-- 方向光阴影：场景方向光俯角为 -45°（原 -50° 下移 5°，`Main.unity` 中光源旋转 `(0.3696438, -0.2391176, 0.0990458, 0.8923991)`，修改前场景备份位于 `C:\Users\HoshiInori\AppData\Local\Temp\opencode\Main.unity.before_light_lower.bak`）；`LevelShadowController` 运行时配置场景方向光为 `LightShadows.Soft`（`shadowStrength = 0.45`、`QualitySettings.shadowDistance = 16`（覆盖摄像机 z=-10 处整个盒子外接半径约 4.88 的所有旋转姿态）、2 级级联、`shadowCascade2Split = 0.5625`（约 9/7 分配）、`shadowBias = 0.01`、`shadowNormalBias = 0.05`、`shadowNearPlane = 0.1`），把 `Shell/AluminumEdging` 铝包边设为投射并接收阴影（实体金属遮挡主方向光）；`BoundaryWalls` 设为投射并接收阴影；`Shell` 下除铝包边外的透明亚克力外壳设为不投影、不接收；`Liner` 内胆也参与投射并接收阴影（封闭盒体阻挡外部主方向光）。`DeviceConfigLoader.IsOpaqueShadowDevice` 对 `emitter`/`receiver`/`mirror`/`concave_mirror`/`wall` 开启投影与接收；`cylindrical_lens`/`filter`/`prism` 强制关闭；`LaserLock` 锁体与锁盖开启投影/接收；总锁 `BaseRing`、`LidDisc`、`ButtonBase`、`EndButtonDisc` 开启投影/接收，总锁指示灯、`EndSymbol` 贴花与 `PulseRing` 保持关闭。`FrostedAluminum.shader` 增加 `multi_compile_fwdbase`、阴影接收与 `ShadowCaster` Pass；`SatinFrostedGlass.shader` 同样增加阴影接收与 `ShadowCaster`，并在 ForwardBase 中使用 9-tap 宽 PCF（半径约 0.0016×w）做磨砂羽化。
-- 关卡背景：`Assets/Resources/Textures/Level1Bg1080.png`（1920×1080）由 `LevelBackgroundScroller` 在场景加载后自动创建并 `DontDestroyOnLoad`。它创建深度 `-100` 的正交背景摄像机、仅渲染第 30 层的全屏 Quad（`Resources/Shaders/LevelBackground.shader`），主摄像机改为 `Depth Only` 清屏并排除第 30 层；贴图 `wrapMode = Repeat`、`filterMode = Bilinear`，Quad 高度始终铺满窗口，UV 横向按屏幕宽高比/图片宽高比缩放，`mainTextureOffset.x` 以 `Time.unscaledDeltaTime / 90f` 向左滚动并 `Repeat` 循环；背景着色器按屏幕宽高比归一化半径对四角做 `smoothstep` 暗角（默认 `_VignetteStart = 0.35`、`_VignetteStrength = 0.75`），只影响背景层。
+- 方向光阴影：场景方向光俯角为 -45°（原 -50° 下移 5°，`Level01.unity` 中光源旋转 `(0.3696438, -0.2391176, 0.0990458, 0.8923991)`，修改前场景备份位于 `C:\Users\HoshiInori\AppData\Local\Temp\opencode\Main.unity.before_light_lower.bak`）；`LevelShadowController` 运行时配置场景方向光为 `LightShadows.Soft`（`shadowStrength = 0.45`、`QualitySettings.shadowDistance = 16`（覆盖摄像机 z=-10 处整个盒子外接半径约 4.88 的所有旋转姿态）、2 级级联、`shadowCascade2Split = 0.5625`（约 9/7 分配）、`shadowBias = 0.01`、`shadowNormalBias = 0.05`、`shadowNearPlane = 0.1`），把 `Shell/AluminumEdging` 铝包边设为投射并接收阴影（实体金属遮挡主方向光）；`BoundaryWalls` 设为投射并接收阴影；`Shell` 下除铝包边外的透明亚克力外壳设为不投影、不接收；`Liner` 内胆也参与投射并接收阴影（封闭盒体阻挡外部主方向光）。`DeviceConfigLoader.IsOpaqueShadowDevice` 对 `emitter`/`receiver`/`mirror`/`concave_mirror`/`wall` 开启投影与接收；`cylindrical_lens`/`filter`/`prism` 强制关闭；`LaserLock` 锁体与锁盖开启投影/接收；总锁 `BaseRing`、`LidDisc`、`ButtonBase`、`EndButtonDisc` 开启投影/接收，总锁指示灯、`EndSymbol` 贴花与 `PulseRing` 保持关闭。`FrostedAluminum.shader` 增加 `multi_compile_fwdbase`、阴影接收与 `ShadowCaster` Pass；`SatinFrostedGlass.shader` 同样增加阴影接收与 `ShadowCaster`，并在 ForwardBase 中使用 9-tap 宽 PCF（半径约 0.0016×w）做磨砂羽化。
+- 关卡背景：`LevelBackgroundScroller` 在场景加载后自动创建并 `DontDestroyOnLoad`。每个场景的 `LevelController` 独立配置 `backgroundTexture`、`backgroundScrollCycleSeconds`、`backgroundVignetteStart`、`backgroundVignetteStrength`（`Level01` 当前为 `Resources/Textures/Level1Bg1080.png`、`90`、`0.35`、`0.75`），加载或重载关卡时通过 `ConfigureLevelBackground` 应用并重置滚动偏移。它创建深度 `-100` 的正交背景摄像机、仅渲染第 30 层的全屏 Quad（`Resources/Shaders/LevelBackground.shader`），主摄像机改为 `Depth Only` 清屏并排除第 30 层；贴图 `wrapMode = Repeat`、`filterMode = Bilinear`，Quad 高度始终铺满窗口，UV 横向按屏幕宽高比/图片宽高比缩放，`mainTextureOffset.x` 按关卡配置周期向左滚动并 `Repeat` 循环；背景着色器按屏幕宽高比归一化半径对四角做 `smoothstep` 暗角，只影响背景层。
 - 滤光片仿真：`LaserFilter` 按分量吸收，命中极窄端时阻断；光束按段使用滤光后的颜色渲染；接收器按拟合后的调色板 ID 判定，亮度不敏感，支持多束光进入同一接收器。`LaserEmitter` 的视觉光路在拓扑（线段数、顺序、颜色）不变时用 `BeamTransitionDuration = 0.08s` 对每段起点/终点做线性匀速插值，拓扑变化直接切换；玩法判定与接收器光束收集仍使用当帧精确追踪结果。光束核心材质在运行时改用 `Resources/Shaders/LaserBeam.shader`（`Transparent` 队列、`Blend SrcAlpha OneMinusSrcAlpha`、`ZWrite Off`、`ZTest LEqual`），光晕 `BeamGlow.shader` 同样显式 `ZTest LEqual`，避免光束穿透不透明铝包边。
 - 锁：`LaserLock` 覆盖器件、圆半径阻断光线、按全局颜色解锁、开盖与筒壁下沉、JSON `unlockRequires`；小型锁顶部用所需颜色球冠指示灯，总锁使用环形灯；锁体、锁盖和总锁底座统一使用 `LockBase.mat`（`Lox/SatinFrostedGlass`，深灰锁体色）。
 - back 面“可移动平面镜 + 固定平面镜 + 凹面镜 + 3 段墙”关卡、left 面“三发射器 + 自由移动凸透镜”关卡。
 - 黄面（right / Y）关卡：左侧白色光源、顶部白色光源（G+B 解锁）、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、右下角青色光源、`G+C` 接收器、`G+C` 锁覆盖的黄色接收器。
-- 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
+- 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`LevelController` 在 `Start` 中实例化 `LevelBoxCube`，再调用 `DeviceConfigLoader.BuildLevel(boxRoot)` 生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
 - 计时/重开/通关 UI：右上角计时器、左上角 `Pause` 暂停按钮及其二级弹窗（`Exit`、`Restart`、占位 `Settings`、`Resume` 四个 100×100 图标按钮）、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。
@@ -102,20 +102,22 @@
 - 顶面总锁：灰色底座、6 盏环灯和 1 盏中心白灯及其位置/顺序；接收器通过 `lamp` 字段绑定同色顶灯。
 - 器件的 `LaserLock`、顶灯、`LaserReceiver` 连接和 `DeviceSelectable` / `Inspectable` 都在生成时配置；`nonSelectable = true` 的器件只生成碰撞体和光学组件，不生成选择/信息组件。
 
-**仍由场景提供**
+**由预制体与场景提供**
 
-- `BoxRoot`、内胆、外壳、6 个 `FaceRoot` 与各面 `Puzzle` 容器。
-- 24 段边界墙（自动生成，带稳定 `boundary.<face>.<side>` ID；不进入 JSON）。
-- 摄像机、方向光、`DeviceSelector`、`DeviceConfigLoader`。
+- `LevelBoxCube` 预制体提供盒子骨架、内胆、外壳（含 `AcrylicShellThickness` 与 `AluminumEdging`）、6 个 `FaceRoot` 与各面 `Puzzle` 容器，以及盒子根节点上的 `LevelBox` 与 `BoxRotator`。
+- 24 段边界墙固化在预制体中（带稳定 `boundary.<face>.<side>` ID；不进入 JSON）。
+- 场景提供摄像机、方向光、`DeviceSelector` 与 `LevelController`（同物体上的 `DeviceConfigLoader` 作为显式引用传入；`LevelController` 还单独保存关卡 JSON 文件名对应的加载器配置、背景贴图、滚动周期与暗角参数）。
 - 材质和 `Lens` 网格通过 `Assets/Resources/LevelAssets.asset` 引用；加载器不依赖场景里序列化的器件对象。
 
 **加载顺序**
 
-1. 清空各面 `Puzzle` 下的旧内容与 `TopLock`。
-2. 生成顶锁与灯，再生成光束、墙、镜、透镜/滤光片、接收器、发射器。
-3. 发射器最后激活，`LaserEmitter` 缓存本面的镜/墙/透镜/滤光片/接收器/锁后开始追踪。
+1. `LevelController.Start` 实例化 `LevelBoxCube`，设置同一场景内唯一的盒子根节点，并通知 `LevelShadowController.ApplyToBox` 配置外壳/内胆/边界墙阴影。
+2. `DeviceConfigLoader.BuildLevel(boxRoot)` 通过显式根节点缓存 `Faces`，清空各面 `Puzzle` 下的旧内容与 `TopLock`。
+3. 生成顶锁与灯，再生成光束、墙、镜、透镜/滤光片、接收器、发射器。
+4. 发射器最后激活，`LaserEmitter` 缓存本面的镜/墙/透镜/滤光片/接收器/锁后开始追踪。
+5. `LevelBackgroundScroller.ConfigureLevelBackground` 应用当前关卡背景配置并重置滚动偏移。
 
-> 直接在编辑器打开 `Main.unity` 时各面是空的；按 Play 后由加载器生成关卡。尺寸/材质/墙体不再需要手工放进场景。
+> 直接在编辑器打开 `Level01.unity` 时看不到完整盒子和各面器件；按 Play 后由 `LevelController` 实例化 `LevelBoxCube` 并加载关卡。接收器注册和点亮查询按 `LevelBox` 实例隔离，不使用跨关卡全局静态列表；目标灯/胜利判定也随当前关卡实例与加载器隔离。
 
 ---
 
@@ -227,7 +229,7 @@
 - JSON：使用引擎自带的 `JsonUtility`；当前读取器件类型/颜色/位置/尺寸/可操作性、固定墙、平面镜和顶面总锁，并由加载器生成关卡几何。
 - UI：内置 IMGUI（`OnGUI`）+ 动态系统中文字体（Windows 下可用“Microsoft YaHei”）；不使用 uGUI/TextMeshPro。
 - 目标平台：Windows x86_64（Windows Standalone）。
-- 当前工程状态：`Main.unity` 已包含盒子、六个面、边界墙和加载器；器件、固定墙、镜面、光束和总锁灯在运行时由 JSON 生成。脚本、材质、shader、网格和图标资源均已加入工程。详见 0.4。
+- 当前工程状态：`Level01.unity` 包含相机、方向光、`DeviceSelector` 与 `LevelController`；盒子、六个面、边界墙位于 `LevelBoxCube.prefab`，由 `LevelController` 在运行时实例化；器件、固定墙、镜面、光束和总锁灯在运行时由 JSON 生成。脚本、材质、shader、网格和图标资源均已加入工程。详见 0.4。
 
 ### 1.13 黄面（right / Y）关卡：已实现
 
@@ -356,8 +358,10 @@ GameManager 标记 dirty
 
 ```text
 Assets/
+├─ Prefabs/
+│  └─ LevelBoxCube.prefab
 ├─ Scenes/
-│  └─ Main.unity
+│  └─ Level01.unity
 ├─ Scripts/
 │  ├─ Core/
 │  │  ├─ GameManager.cs
@@ -1573,29 +1577,27 @@ public struct RaySegment
 ### 8.1 场景层级
 
 ```text
-Main.unity
-├─ GameManager
+Level01.unity
 ├─ Main Camera
-├─ Directional Light（终版）
-├─ EventSystem
-├─ Canvas
-│  ├─ HudPanel
-│  ├─ SelectedPanel
-│  ├─ ColorStatusPanel
-│  └─ WinPanel
-└─ BoxRoot
-   ├─ Shell
-   ├─ Liner
-   └─ Faces
-      ├─ Front
-      ├─ Back
-      ├─ Left
-      ├─ Right
-      ├─ Top
-      └─ Bottom
+├─ Directional Light
+├─ DeviceSelector
+└─ LevelController（含 DeviceConfigLoader 与关卡背景配置）
+   └─ 运行时实例化 LevelBoxCube.prefab
+      ├─ Shell
+      │  ├─ InnerShell
+      │  └─ AluminumEdging
+      ├─ Liner
+      └─ Faces
+         ├─ Front
+         ├─ Back
+         ├─ Left
+         ├─ Right
+         ├─ Top
+         └─ Bottom
 ```
 
-- `Shell`：边长 `side` 的 Cube，透明亚克力材质，无碰撞体或放在 `Ignore Raycast`；运行时由 `AcrylicShellThickness` 生成 `InnerShell` 子物体（缩放到 `0.95`）来表现壁厚；`AluminumEdging` 子物体固化在场景中，包住所有棱。
+- 后续关卡使用并列的 `LevelXX.unity` 场景，复用 `LevelBoxCube.prefab`（或以后通过预制体变体管理不同尺寸/形状）；场景中显式配置 `LevelController` 的盒子预制体、关卡 JSON 文件名/加载器、背景贴图、滚动周期与暗角。
+- `Shell`：边长 `side` 的 Cube，透明亚克力材质，无碰撞体或放在 `Ignore Raycast`；预制体内的 `AcrylicShellThickness` 生成 `InnerShell` 子物体（缩放到 `0.95`）来表现壁厚；`AluminumEdging` 子物体固化在预制体中，包住所有棱。
 - `Liner`：边长 `linerSide` 的 Cube，缎面磨砂玻璃材质，放在 `Occluder` 层，有 Collider。
 - `Faces/<Face>`：空物体，位置/旋转按 `FaceDefinition` 设置。
 - 器件是 `FaceRoot` 下的 prefab 实例。
@@ -1633,7 +1635,7 @@ Main.unity
 - 厚度：`AcrylicShellThickness` 在运行时在外壳内生成 `InnerShell`，缩放 `0.95`，形成约 `0.1375` 世界单位的壁厚；两层壳的棱边产生可见的双层边缘和视差。
 - 外壳主体额外绘制 `_ThicknessWidth 0.03` 的厚度带，用低 alpha 的白色填充两层棱边之间，避免厚度区域呈现为黑色缝隙。
 - 参数：`_EdgeCoreWidth 0.004`、`_EdgeHaloWidth 0.014`、`_EdgeAlpha 0.1`、`_EdgeGlow 0.38`、`_ThicknessWidth 0.03`、`_ThicknessAlpha 0.04`、`_ThicknessGlow 0.09`、`_FresnelPower 4`、`_ReflectionStrength 0.3`。棱边高光比上一版略微减淡。
-- 磨砂铝合金包边固化为 `Shell/AluminumEdging` 子物体（`Main.unity`）与网格资产 `Assets/Meshes/ShellAluminumEdging.asset`（由 `ShellAluminumEdgingMesh` 生成后烘焙）：6 个面的圆角窗框、12 条圆棱条、8 个角球和 8 个内侧角块；总宽度取 `0.0909`（`0.1 / 1.1`），约等于边界墙高度；外表面比外壳高 `0.012`。
+- 磨砂铝合金包边固化为 `Shell/AluminumEdging` 子物体（`LevelBoxCube.prefab`）与网格资产 `Assets/Meshes/ShellAluminumEdging.asset`（由 `ShellAluminumEdgingMesh` 生成后烘焙）：6 个面的圆角窗框、12 条圆棱条、8 个角球和 8 个内侧角块；总宽度取 `0.0909`（`0.1 / 1.1`），约等于边界墙高度；外表面比外壳高 `0.012`。
 - 圆角参数：外棱圆角 `edgeRadius = 0.018`，窗口内角圆角 `innerCornerRadius = 0.03`。铝合金包边不投影。
 
 磨砂铝合金（`Assets/Shaders/FrostedAluminum.shader`）：
@@ -1766,7 +1768,7 @@ if (Physics.Raycast(camera.ScreenPointToRay(mousePos), out var hit, 100f, mask))
   - `LaserLock` 挂在被锁器件上；`Awake` 隐藏器件渲染器并关闭它的 Collider，锁的视觉对象建在同级的面节点下。
   - 运行时构建灰色空心筒壁、顶盖和顶盖上的颜色灯；灯色由 `Palette` 取得并按最大分量归一化。
   - 关闭时以 `outerRadius + lampRadius` 的圆阻断光线；被锁的发射器不发射（`LaserEmitter` 检查自身的 `LaserLock`）。
-  - 解锁条件来自 `level_01.json` 的 `unlockRequires`（也可序列化在组件上）；颜色状态由 `LaserReceiver.IsColorLit` 全局查询，所需颜色全部亮起时打开。
+  - 解锁条件来自 `level_01.json` 的 `unlockRequires`（也可序列化在组件上）；颜色状态由所属 `LevelBox.IsColorLit` 在当前盒子内查询，所需颜色全部亮起时打开。
   - 打开后顶盖和灯隐藏、筒壁下沉，器件渲染器/Collider 恢复，锁体 Collider 关闭，器件恢复可选中；锁一旦打开就保持打开。
   - 点击锁或灯时，右下角信息面板显示名称、描述和所需颜色；锁的解锁提示已由信息面板承担。
 
@@ -2064,7 +2066,7 @@ void ApplyResult(SimulationResult result)
 - 左上角 `重新开始` 按钮，或通关对话框的“确定”按钮。
 - `GameFlowUI` 持久化在 `DontDestroyOnLoad`，收到 `SceneManager.sceneLoaded` 后重置计时、`⊙` 按钮和对话框状态。
 - 场景重新加载会重建全部器件、锁、激光和灯，使谜题回到初始状态。
-- `AcrylicShellThickness` 原本只在启动时挂到 `Shell`；现在同时监听 `SceneManager.sceneLoaded`，重载后重新挂载，恢复内层壳。包边已固化在场景中，随场景重载直接恢复。
+- `AcrylicShellThickness` 现在作为组件固化在 `LevelBoxCube.prefab` 的 `Shell` 上，不再通过 `GameObject.Find("Shell")` 或 `SceneManager.sceneLoaded` 动态挂载；预制体实例化时自动生成内层壳。包边同样固化在预制体中，随场景重载直接恢复。
 - 计时清零，并等待下一次鼠标按下或键盘按下来开始。
 - 初版直接重载场景，避免维护一整套手动复位逻辑。
 
@@ -2344,7 +2346,7 @@ Tools/Lox/Validate All Levels
 ### M0：工程初始化（已完成）
 
 - 使用 Tuanjie `2022.3.62t18` 创建工程，使用内置渲染管线。
-- 已创建 `Assets/Scenes/Main.unity`，摄像机背景为黑色，并加入 Build Settings。
+- 当前关卡场景为 `Assets/Scenes/Level01.unity`（原 `Main.unity` 重命名），加入 Build Settings；盒子由 `LevelController` 实例化 `LevelBoxCube.prefab`，接收器/目标灯状态按关卡实例隔离。
 - 已验证可构建 Windows x86_64 播放器（`Build/Lox.exe`）。
 - 未引入 asmdef 和额外包。
 - 后续目录、脚本、材质按 M1 之后的里程碑逐步添加。

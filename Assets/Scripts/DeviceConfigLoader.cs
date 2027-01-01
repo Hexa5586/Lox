@@ -97,25 +97,35 @@ public class DeviceConfigLoader : MonoBehaviour
 
     private Material selectionMaterial;
     private Material prismMaterial;
+    private Transform boxRoot;
     private bool built;
 
     public bool IsBuilt => built;
     public int DeviceCount { get; private set; }
     public TopLockLamp[] GoalLamps { get; private set; } = new TopLockLamp[0];
 
-    private void Start()
-    {
-        BuildLevel();
-    }
-
-    public void BuildLevel()
+    public void BuildLevel(Transform root, string configFile = null)
     {
         if (built)
         {
             return;
         }
 
+        if (root == null)
+        {
+            Debug.LogError("[DeviceConfigLoader] Box root was not provided.");
+            return;
+        }
+
+        boxRoot = root;
+
+        if (!string.IsNullOrEmpty(configFile))
+        {
+            fileName = configFile;
+        }
+
         built = true;
+        DeviceCount = 0;
 
         string path = Path.Combine(Application.streamingAssetsPath, "Levels", fileName);
 
@@ -231,12 +241,11 @@ public class DeviceConfigLoader : MonoBehaviour
 
     private bool CacheFaceRoots()
     {
-        GameObject boxRoot = GameObject.Find("BoxRoot");
-        Transform facesRoot = boxRoot != null ? boxRoot.transform.Find("Faces") : null;
+        Transform facesRoot = boxRoot != null ? boxRoot.Find("Faces") : null;
 
         if (facesRoot == null)
         {
-            Debug.LogError("[DeviceConfigLoader] BoxRoot/Faces was not found in the scene.");
+            Debug.LogError("[DeviceConfigLoader] Box root has no Faces child.");
             return false;
         }
 

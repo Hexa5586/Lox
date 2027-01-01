@@ -29,6 +29,24 @@ public class LevelShadowController : MonoBehaviour
         shadowObject.AddComponent<LevelShadowController>();
     }
 
+    public static void ApplyToBox(Transform boxRoot)
+    {
+        if (boxRoot == null)
+        {
+            return;
+        }
+
+        EnsureInstance();
+
+        if (instance == null)
+        {
+            return;
+        }
+
+        instance.ConfigureDirectionalLight();
+        instance.ConfigureStaticSurfaces(boxRoot);
+    }
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -73,7 +91,7 @@ public class LevelShadowController : MonoBehaviour
     private void ApplySettings()
     {
         ConfigureDirectionalLight();
-        ConfigureStaticSurfaces();
+        ConfigureStaticSurfaces(null);
     }
 
     private void ConfigureDirectionalLight()
@@ -108,9 +126,11 @@ public class LevelShadowController : MonoBehaviour
         QualitySettings.shadowCascade2Split = Cascade2Split;
     }
 
-    private void ConfigureStaticSurfaces()
+    private void ConfigureStaticSurfaces(Transform boxRoot)
     {
-        MeshRenderer[] renderers = FindObjectsOfType<MeshRenderer>();
+        MeshRenderer[] renderers = boxRoot != null
+            ? boxRoot.GetComponentsInChildren<MeshRenderer>(true)
+            : FindObjectsOfType<MeshRenderer>();
 
         for (int i = 0; i < renderers.Length; i++)
         {
@@ -164,23 +184,6 @@ public class LevelShadowController : MonoBehaviour
         while (current != null)
         {
             if (current.name == name)
-            {
-                return true;
-            }
-
-            current = current.parent;
-        }
-
-        return false;
-    }
-
-    private static bool IsInsideBoxSurface(Transform target)
-    {
-        Transform current = target;
-
-        while (current != null)
-        {
-            if (current.name == "BoundaryWalls" || current.name == "Liner")
             {
                 return true;
             }

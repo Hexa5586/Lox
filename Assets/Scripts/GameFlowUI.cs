@@ -135,7 +135,6 @@ public class GameFlowUI : MonoBehaviour
         cheatStep = 0;
         elapsed = 0f;
         finalTime = 0f;
-        TopLockLamp.SetGoalLampsOff(false);
     }
 
     private void Update()
@@ -236,7 +235,24 @@ public class GameFlowUI : MonoBehaviour
 
     private void ActivateCheat()
     {
-        TopLockLamp.SetGoalLampsOff(true);
+        if (loader == null)
+        {
+            loader = FindObjectOfType<DeviceConfigLoader>();
+        }
+
+        if (loader != null && loader.GoalLamps != null)
+        {
+            for (int i = 0; i < loader.GoalLamps.Length; i++)
+            {
+                TopLockLamp lamp = loader.GoalLamps[i];
+
+                if (lamp != null)
+                {
+                    lamp.SetLit(false);
+                }
+            }
+        }
+
         solved = true;
         waitingForStart = false;
         timerRunning = false;

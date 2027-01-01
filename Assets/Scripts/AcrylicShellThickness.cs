@@ -1,36 +1,10 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
 public class AcrylicShellThickness : MonoBehaviour
 {
     [SerializeField] private float innerScale = 0.95f;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void EnsureInstance()
-    {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        AttachToShell();
-    }
-
-    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        AttachToShell();
-    }
-
-    private static void AttachToShell()
-    {
-        GameObject shell = GameObject.Find("Shell");
-
-        if (shell == null || shell.GetComponent<AcrylicShellThickness>() != null)
-        {
-            return;
-        }
-
-        shell.AddComponent<AcrylicShellThickness>();
-    }
 
     private void Awake()
     {

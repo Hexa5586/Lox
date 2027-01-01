@@ -4,9 +4,11 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public class LevelBackgroundScroller : MonoBehaviour
 {
-    private const string TextureResourcePath = "Textures/Level1Bg1080";
+    private const string DefaultTextureResourcePath = "Textures/Level1Bg1080";
     private const string ShaderResourcePath = "Shaders/LevelBackground";
-    private const float ScrollCycleSeconds = 90f;
+    private const float DefaultScrollCycleSeconds = 90f;
+    private const float DefaultVignetteStart = 0.35f;
+    private const float DefaultVignetteStrength = 0.75f;
     private const int BackgroundLayer = 30;
     private const float BackgroundCameraDepth = -100f;
 
@@ -18,6 +20,9 @@ public class LevelBackgroundScroller : MonoBehaviour
     private Texture2D texture;
     private Mesh quadMesh;
     private float scrollOffset;
+    private float scrollCycleSeconds = DefaultScrollCycleSeconds;
+    private float vignetteStart = DefaultVignetteStart;
+    private float vignetteStrength = DefaultVignetteStrength;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureInstance()
@@ -32,6 +37,34 @@ public class LevelBackgroundScroller : MonoBehaviour
         backgroundObject.AddComponent<LevelBackgroundScroller>();
     }
 
+    public static void ConfigureLevelBackground(
+        Texture2D levelTexture,
+        float cycleSeconds,
+        float vignetteStartValue,
+        float vignetteStrengthValue)
+    {
+        if (instance == null)
+        {
+            EnsureInstance();
+        }
+
+        if (instance == null)
+        {
+            var backgroundObject = new GameObject("LevelBackground");
+            DontDestroyOnLoad(backgroundObject);
+            backgroundObject.AddComponent<LevelBackgroundScroller>();
+        }
+
+        if (instance != null)
+        {
+            instance.ApplyLevelConfig(
+                levelTexture,
+                cycleSeconds,
+                vignetteStartValue,
+                vignetteStrengthValue);
+        }
+    }
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -41,7 +74,7 @@ public class LevelBackgroundScroller : MonoBehaviour
         }
 
         instance = this;
-        texture = Resources.Load<Texture2D>(TextureResourcePath);
+        texture = Resources.Load<Texture2D>(DefaultTextureResourcePath);
 
         if (texture != null)
         {
@@ -51,7 +84,7 @@ public class LevelBackgroundScroller : MonoBehaviour
         else
         {
             Debug.LogWarning(
-                $"[LevelBackgroundScroller] Missing Texture2D at Resources/{TextureResourcePath}.");
+                $"[LevelBackgroundScroller] Missing Texture2D at Resources/{DefaultTextureResourcePath}.");
         }
 
         Shader shader = Resources.Load<Shader>(ShaderResourcePath);
@@ -74,7 +107,49 @@ public class LevelBackgroundScroller : MonoBehaviour
 
         CreateBackgroundCamera();
         CreateQuad(shader);
+        ApplyMaterialConfig();
         ApplyLayout();
+    }
+
+    private void ApplyLevelConfig(
+        Texture2D levelTexture,
+        float cycleSeconds,
+        float vignetteStartValue,
+        float vignetteStrengthValue)
+    {
+        if (levelTexture != null)
+        {
+            levelTexture.wrapMode = TextureWrapMode.Repeat;
+            levelTexture.filterMode = FilterMode.Bilinear;
+            texture = levelTexture;
+
+            if (material != null)
+            {
+                material.mainTexture = texture;
+            }
+        }
+
+        scrollCycleSeconds = cycleSeconds > 0f
+            ? cycleSeconds
+            : DefaultScrollCycleSeconds;
+        vignetteStart = Mathf.Clamp01(vignetteStartValue);
+        vignetteStrength = Mathf.Clamp01(vignetteStrengthValue);
+        scrollOffset = 0f;
+
+        ApplyMaterialConfig();
+        ApplyLayout();
+    }
+
+    private void ApplyMaterialConfig()
+    {
+        if (material == null)
+        {
+            return;
+        }
+
+        material.mainTexture = texture;
+        material.SetFloat("_VignetteStart", vignetteStart);
+        material.SetFloat("_VignetteStrength", vignetteStrength);
     }
 
     private void OnDestroy()
@@ -100,7 +175,7 @@ public class LevelBackgroundScroller : MonoBehaviour
         if (material != null)
         {
             scrollOffset = Mathf.Repeat(
-                scrollOffset + Time.unscaledDeltaTime / ScrollCycleSeconds,
+                scrollOffset + Time.unscaledDeltaTime / scrollCycleSeconds,
                 1f);
         }
 
@@ -140,6 +215,8 @@ public class LevelBackgroundScroller : MonoBehaviour
 
         material = new Material(shader);
         material.mainTexture = texture;
+        material.SetFloat("_VignetteStart", vignetteStart);
+        material.SetFloat("_VignetteStrength", vignetteStrength);
 
         var meshRenderer = quadObject.AddComponent<MeshRenderer>();
         meshRenderer.sharedMaterial = material;

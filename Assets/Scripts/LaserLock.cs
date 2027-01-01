@@ -23,6 +23,7 @@ public class LaserLock : MonoBehaviour
 
     private MeshRenderer deviceRenderer;
     private Collider deviceCollider;
+    private LevelBox levelBox;
     private Transform visualRoot;
     private Transform collar;
     private BoxCollider collarCollider;
@@ -179,11 +180,16 @@ public class LaserLock : MonoBehaviour
             return;
         }
 
+        if (levelBox == null)
+        {
+            levelBox = GetComponentInParent<LevelBox>();
+        }
+
         bool allLit = true;
 
         for (int i = 0; i < lampColorIds.Length; i++)
         {
-            bool lit = LaserReceiver.IsColorLit(lampColorIds[i]);
+            bool lit = levelBox != null && levelBox.IsColorLit(lampColorIds[i]);
             lamps[i].SetRequirementMet(lit);
 
             if (!lit)

@@ -16,7 +16,6 @@ public class DeviceInfoUI : MonoBehaviour
     private GUIStyle descriptionStyle;
     private GUIStyle recipeStyle;
     private GUIStyle colorStyle;
-    private Texture2D background;
     private Texture2D colorDot;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -34,7 +33,6 @@ public class DeviceInfoUI : MonoBehaviour
     {
         DontDestroyOnLoad(gameObject);
 
-        background = CreateSolidTexture(new Color(0f, 0f, 0f, 0.72f));
         colorDot = CreateCircleTexture(32);
 
         Font font = Font.CreateDynamicFontFromOSFont(
@@ -93,8 +91,6 @@ public class DeviceInfoUI : MonoBehaviour
             Screen.height - margin - panelHeight,
             panelWidth,
             panelHeight);
-
-        GUI.DrawTexture(panel, background);
 
         titleStyle.fontSize = Mathf.RoundToInt(30f * scale);
         descriptionStyle.fontSize = Mathf.RoundToInt(21f * scale);
@@ -239,14 +235,6 @@ public class DeviceInfoUI : MonoBehaviour
         };
         style.normal.textColor = color;
         return style;
-    }
-
-    private static Texture2D CreateSolidTexture(Color color)
-    {
-        var texture = new Texture2D(1, 1);
-        texture.SetPixel(0, 0, color);
-        texture.Apply();
-        return texture;
     }
 
     private static Texture2D CreateCircleTexture(int size)

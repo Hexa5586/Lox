@@ -31,8 +31,10 @@
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fwdbase
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+            #include "AutoLight.cginc"
 
             struct appdata
             {
@@ -45,6 +47,7 @@
                 float4 pos : SV_POSITION;
                 float3 worldPos : TEXCOORD0;
                 float3 worldNormal : TEXCOORD1;
+                SHADOW_COORDS(2)
             };
 
             fixed4 _Color;
@@ -59,6 +62,7 @@
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.worldNormal = UnityObjectToWorldNormal(v.normal);
+                TRANSFER_SHADOW(o);
                 return o;
             }
 
@@ -81,13 +85,47 @@
                 float fresnel = pow(1.0 - saturate(dot(n, v)), 5.0);
                 float3 base = _Color.rgb;
                 float3 ambient = ShadeSH9(float4(n, 1.0));
+                fixed shadow = SHADOW_ATTENUATION(i);
 
                 float diffuse = (1.0 - _Metallic) * 0.8;
-                float3 color = base * (ambient * (1.0 - _Metallic) + _LightColor0.rgb * ndl * diffuse);
-                color += _LightColor0.rgb * spec * base * lerp(0.35, 1.0, _Metallic);
+                float3 color = base * (ambient * (1.0 - _Metallic) + _LightColor0.rgb * ndl * diffuse * shadow);
+                color += _LightColor0.rgb * spec * base * lerp(0.35, 1.0, _Metallic) * shadow;
                 color += env * _ReflectionStrength * (base * _Metallic + 0.03) * (0.25 + fresnel);
 
                 return fixed4(saturate(color), 1.0);
+            }
+            ENDCG
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            Cull Off
+
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vertShadow
+            #pragma fragment fragShadow
+            #pragma multi_compile_shadowcaster
+            #include "UnityCG.cginc"
+
+            struct v2fShadow
+            {
+                V2F_SHADOW_CASTER;
+            };
+
+            v2fShadow vertShadow(appdata_base v)
+            {
+                v2fShadow o;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+
+            fixed4 fragShadow(v2fShadow i) : SV_Target
+            {
+                SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
         }

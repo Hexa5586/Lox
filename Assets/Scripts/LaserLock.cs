@@ -270,8 +270,8 @@ public class LaserLock : MonoBehaviour
 
         var collarRenderer = collarObject.AddComponent<MeshRenderer>();
         collarRenderer.sharedMaterial = bodyInstance;
-        collarRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        collarRenderer.receiveShadows = false;
+        collarRenderer.shadowCastingMode = ShadowCastingMode.On;
+        collarRenderer.receiveShadows = true;
 
         collarCollider = collarObject.AddComponent<BoxCollider>();
         collarCollider.size = new Vector3(outerRadius * 2f, outerRadius * 2f, height);
@@ -299,8 +299,8 @@ public class LaserLock : MonoBehaviour
 
         var lidRenderer = lidPrimitive.AddComponent<MeshRenderer>();
         lidRenderer.sharedMaterial = bodyInstance;
-        lidRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        lidRenderer.receiveShadows = false;
+        lidRenderer.shadowCastingMode = ShadowCastingMode.On;
+        lidRenderer.receiveShadows = true;
     }
 
     private void BuildLamps()

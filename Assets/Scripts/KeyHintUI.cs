@@ -6,7 +6,6 @@ public class KeyHintUI : MonoBehaviour
     private static readonly Color HintColor = new Color(119f / 255f, 119f / 255f, 119f / 255f, 1f);
 
     private GUIStyle textStyle;
-    private Texture2D background;
     private Texture2D mouseIcon;
     private Texture2D keyW;
     private Texture2D keyA;
@@ -30,7 +29,6 @@ public class KeyHintUI : MonoBehaviour
     {
         DontDestroyOnLoad(gameObject);
 
-        background = CreateSolidTexture(new Color(0f, 0f, 0f, 0.7f));
         mouseIcon = LoadIcon("Icons/MouseLeft");
         keyW = LoadIcon("Icons/W");
         keyA = LoadIcon("Icons/A");
@@ -89,8 +87,6 @@ public class KeyHintUI : MonoBehaviour
             Screen.height - height - margin,
             width,
             height);
-
-        GUI.DrawTexture(panel, background);
 
         textStyle.fontSize = Mathf.RoundToInt(18f * scale);
 
@@ -162,14 +158,6 @@ public class KeyHintUI : MonoBehaviour
             Debug.LogWarning($"[KeyHintUI] Icon not found: Resources/{path}");
         }
 
-        return texture;
-    }
-
-    private static Texture2D CreateSolidTexture(Color color)
-    {
-        var texture = new Texture2D(1, 1);
-        texture.SetPixel(0, 0, color);
-        texture.Apply();
         return texture;
     }
 }

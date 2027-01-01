@@ -368,7 +368,7 @@ public class DeviceConfigLoader : MonoBehaviour
             new Vector3(0f, 0f, baseBottom),
             Quaternion.identity,
             Vector3.one,
-            false);
+            true);
         baseObject.SetActive(true);
 
         var baseCollider = baseObject.AddComponent<BoxCollider>();
@@ -400,7 +400,7 @@ public class DeviceConfigLoader : MonoBehaviour
             new Vector3(0f, 0f, -lidThickness * 0.5f),
             Quaternion.Euler(90f, 0f, 0f),
             new Vector3(lidRadius, lidThickness * 0.5f, lidRadius),
-            false);
+            true);
         lidDisc.SetActive(true);
 
         // The black aluminum seat fills the whole hollow base; the red frosted
@@ -418,7 +418,7 @@ public class DeviceConfigLoader : MonoBehaviour
             new Vector3(0f, 0f, (buttonBaseBottom + buttonBaseTop) * 0.5f),
             Quaternion.Euler(90f, 0f, 0f),
             new Vector3(buttonBaseRadius, buttonBaseHeight * 0.5f, buttonBaseRadius),
-            false);
+            true);
         buttonBaseObject.SetActive(true);
 
         const float endButtonHeight = 0.0435f;
@@ -443,7 +443,7 @@ public class DeviceConfigLoader : MonoBehaviour
             Vector3.zero,
             Quaternion.identity,
             Vector3.one,
-            false);
+            true);
         endButtonDisc.SetActive(true);
 
         var endButtonCollider = endButtonObject.AddComponent<BoxCollider>();
@@ -793,7 +793,7 @@ public class DeviceConfigLoader : MonoBehaviour
             PositionOf(entry.position, DefaultDeviceZ),
             localRotation,
             ScaleFor(entry),
-            entry.castShadows);
+            IsOpaqueShadowDevice(entry.type));
 
         if (entry.type == "emitter")
         {
@@ -853,6 +853,22 @@ public class DeviceConfigLoader : MonoBehaviour
         }
 
         return deviceObject;
+    }
+
+    private static bool IsOpaqueShadowDevice(string type)
+    {
+        switch (type)
+        {
+            case "emitter":
+            case "receiver":
+            case "mirror":
+            case "concave_mirror":
+            case "wall":
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     private static Quaternion DeviceRotation(DeviceConfigEntry entry)

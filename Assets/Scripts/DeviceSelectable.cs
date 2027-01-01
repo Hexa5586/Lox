@@ -118,24 +118,23 @@ public class DeviceSelectable : MonoBehaviour
         }
     }
 
-    public void MoveAlongWall(Vector2 screenInput, float deltaTime)
+    public bool MoveAlongWall(Vector2 screenInput, float deltaTime)
     {
         if (!canMove || deltaTime <= 0f || screenInput.sqrMagnitude < 0.000001f)
         {
-            return;
+            return false;
         }
 
         Camera camera = Camera.main;
 
         if (camera == null || transform.parent == null)
         {
-            return;
+            return false;
         }
 
         if (freeMove)
         {
-            MoveFreely(screenInput, deltaTime, camera);
-            return;
+            return MoveFreely(screenInput, deltaTime, camera);
         }
 
         // Most wall-mounted devices slide along one face-local axis. Project that axis onto
@@ -149,7 +148,7 @@ public class DeviceSelectable : MonoBehaviour
         // Edge-on face: the axis points at the camera, so a slide would not be visible.
         if (screenAxis.sqrMagnitude < 0.0001f)
         {
-            return;
+            return false;
         }
 
         float amount = Mathf.Clamp(Vector2.Dot(screenInput, screenAxis.normalized), -1f, 1f);
@@ -157,10 +156,11 @@ public class DeviceSelectable : MonoBehaviour
 
         if (Mathf.Abs(localDelta) < 0.000001f)
         {
-            return;
+            return false;
         }
 
-        Vector3 position = transform.localPosition;
+        Vector3 previousPosition = transform.localPosition;
+        Vector3 position = previousPosition;
 
         if (wallAxisX)
         {
@@ -172,9 +172,10 @@ public class DeviceSelectable : MonoBehaviour
         }
 
         transform.localPosition = position;
+        return (position - previousPosition).sqrMagnitude > 0.000000000001f;
     }
 
-    private void MoveFreely(Vector2 screenInput, float deltaTime, Camera camera)
+    private bool MoveFreely(Vector2 screenInput, float deltaTime, Camera camera)
     {
         Vector2 input = screenInput.sqrMagnitude > 1f ? screenInput.normalized : screenInput;
         Vector3 worldX = transform.parent.TransformDirection(Vector3.right);
@@ -186,7 +187,8 @@ public class DeviceSelectable : MonoBehaviour
             Vector3.Dot(worldY, camera.transform.right),
             Vector3.Dot(worldY, camera.transform.up));
 
-        Vector3 position = transform.localPosition;
+        Vector3 previousPosition = transform.localPosition;
+        Vector3 position = previousPosition;
 
         if (screenX.sqrMagnitude > 0.0001f)
         {
@@ -201,13 +203,14 @@ public class DeviceSelectable : MonoBehaviour
         }
 
         transform.localPosition = position;
+        return (position - previousPosition).sqrMagnitude > 0.000000000001f;
     }
 
-    public void Rotate(float screenDegrees)
+    public bool Rotate(float screenDegrees)
     {
         if (!canRotate || Mathf.Abs(screenDegrees) < 0.000001f)
         {
-            return;
+            return false;
         }
 
         Camera camera = Camera.main;
@@ -226,11 +229,13 @@ public class DeviceSelectable : MonoBehaviour
             }
         }
 
+        float previousYaw = currentYaw;
         currentYaw = Mathf.Clamp(
             currentYaw + screenDegrees * localSign,
             rotationMin,
             rotationMax);
 
         transform.localRotation = initialLocalRotation * Quaternion.Euler(0f, 0f, currentYaw);
+        return Mathf.Abs(currentYaw - previousYaw) > 0.000001f;
     }
 }

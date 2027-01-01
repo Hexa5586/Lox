@@ -32,8 +32,10 @@
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fwdbase
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+            #include "AutoLight.cginc"
 
             struct appdata
             {
@@ -47,6 +49,7 @@
                 float3 worldPos : TEXCOORD0;
                 float3 worldNormal : TEXCOORD1;
                 float3 grainPos : TEXCOORD2;
+                SHADOW_COORDS(3)
             };
 
             fixed4 _Color;
@@ -74,6 +77,7 @@
                     length(unity_ObjectToWorld._m01_m11_m21),
                     length(unity_ObjectToWorld._m02_m12_m22));
                 o.grainPos = v.vertex.xyz * objectScale;
+                TRANSFER_SHADOW(o);
 
                 return o;
             }
@@ -111,6 +115,23 @@
                 return lerp(nxy0, nxy1, f.z);
             }
 
+#if defined(SHADOWS_SCREEN)
+            fixed SampleFrostedShadow(v2f i)
+            {
+                float2 o = float2(0.0016, 0.0016) * i._ShadowCoord.w;
+                fixed shadow = unitySampleShadow(i._ShadowCoord) * 0.25;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(o.x, 0.0, 0.0, 0.0)) * 0.125;
+                shadow += unitySampleShadow(i._ShadowCoord - float4(o.x, 0.0, 0.0, 0.0)) * 0.125;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(0.0, o.y, 0.0, 0.0)) * 0.125;
+                shadow += unitySampleShadow(i._ShadowCoord - float4(0.0, o.y, 0.0, 0.0)) * 0.125;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(o.x, o.y, 0.0, 0.0)) * 0.0625;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(-o.x, o.y, 0.0, 0.0)) * 0.0625;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(o.x, -o.y, 0.0, 0.0)) * 0.0625;
+                shadow += unitySampleShadow(i._ShadowCoord + float4(-o.x, -o.y, 0.0, 0.0)) * 0.0625;
+                return shadow;
+            }
+#endif
+
             fixed4 frag(v2f i) : SV_Target
             {
                 float3 n = normalize(i.worldNormal);
@@ -122,9 +143,14 @@
                 float grain = FrostNoise(i.grainPos * _GrainScale) - 0.5;
                 diffuse = saturate(diffuse + grain * _Grain);
 
+#if defined(SHADOWS_SCREEN)
+                fixed shadow = SampleFrostedShadow(i);
+#else
+                fixed shadow = 1.0;
+#endif
                 float3 ambient = ShadeSH9(float4(n, 1.0));
                 float3 base = _Color.rgb;
-                float3 color = base * (ambient + _LightColor0.rgb * diffuse * 0.9);
+                float3 color = base * (ambient + _LightColor0.rgb * diffuse * 0.9 * shadow);
 
                 // Satin frosted glass keeps a broad, low-intensity highlight instead
                 // of the tight highlight of a polished surface.
@@ -134,8 +160,39 @@
                 float spec = pow(ndh, gloss) * _SpecularStrength;
                 float fresnel = pow(1.0 - saturate(dot(n, v)), 5.0) * _Sheen;
 
-                color += _LightColor0.rgb * (spec + fresnel) * (0.5 + 0.5 * base);
+                color += _LightColor0.rgb * (spec + fresnel) * (0.5 + 0.5 * base) * shadow;
                 return fixed4(saturate(color * _Brightness), 1.0);
+            }
+            ENDCG
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vertShadow
+            #pragma fragment fragShadow
+            #pragma multi_compile_shadowcaster
+            #include "UnityCG.cginc"
+
+            struct v2fShadow
+            {
+                V2F_SHADOW_CASTER;
+            };
+
+            v2fShadow vertShadow(appdata_base v)
+            {
+                v2fShadow o;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+
+            fixed4 fragShadow(v2fShadow i) : SV_Target
+            {
+                SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
         }

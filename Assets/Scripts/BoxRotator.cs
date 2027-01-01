@@ -12,7 +12,9 @@ public class BoxRotator : MonoBehaviour
 
     private Camera rotationCamera;
     private bool dragging;
+    private bool dragMoved;
     private Vector3 lastMousePosition;
+    private RatchetLoop30Audio rotationAudio;
 
     private bool isSnapping;
     private Quaternion snapStart;
@@ -27,6 +29,7 @@ public class BoxRotator : MonoBehaviour
     private void Awake()
     {
         rotationCamera = Camera.main;
+        rotationAudio = gameObject.AddComponent<RatchetLoop30Audio>();
 
         if (LocalSnapOrientations.Count != 24)
         {
@@ -40,6 +43,18 @@ public class BoxRotator : MonoBehaviour
     }
 
     private void Update()
+    {
+        dragMoved = false;
+        HandleInput();
+
+        if (rotationAudio != null)
+        {
+            bool isRotating = (dragging && dragMoved) || isTurning;
+            rotationAudio.SetActive(isRotating);
+        }
+    }
+
+    private void HandleInput()
     {
         if (Input.GetMouseButtonDown(0))
         {
@@ -183,6 +198,8 @@ public class BoxRotator : MonoBehaviour
         {
             return;
         }
+
+        dragMoved = true;
 
         Vector3 upAxis = rotationCamera != null ? rotationCamera.transform.up : Vector3.up;
         Vector3 rightAxis = rotationCamera != null ? rotationCamera.transform.right : Vector3.right;

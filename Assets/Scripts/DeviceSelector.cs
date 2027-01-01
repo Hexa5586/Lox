@@ -1,10 +1,12 @@
 using UnityEngine;
 
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(-100)]
 public class DeviceSelector : MonoBehaviour
 {
     private const float ClickMovementThreshold = 4f;
     private const float RepeatDelay = 0.5f;
+    private const float ContinuousRampDuration = 0.05f;
 
     public static DeviceSelector Instance { get; private set; }
 
@@ -17,9 +19,18 @@ public class DeviceSelector : MonoBehaviour
     private bool moveHeld;
     private float moveHoldTime;
     private Vector2 lastMoveInput;
+    private bool moveContinuous;
+    private bool moveDecelerating;
+    private float moveSpeedScale;
     private bool rotateHeld;
     private float rotateHoldTime;
     private float lastRotateInput;
+    private bool rotateContinuous;
+    private bool rotateDecelerating;
+    private float rotateSpeedScale;
+    private RatchetLoop50Audio ratchetAudio50;
+    private StoneSlabLoop60Audio stoneSlabAudio60;
+    private ClickSound100Audio clickAudio;
 
     public DeviceSelectable Selected => selected;
     public Inspectable SelectedInfo => selectedInfo;
@@ -28,6 +39,9 @@ public class DeviceSelector : MonoBehaviour
     {
         Instance = this;
         selectionCamera = Camera.main;
+        ratchetAudio50 = gameObject.AddComponent<RatchetLoop50Audio>();
+        stoneSlabAudio60 = gameObject.AddComponent<StoneSlabLoop60Audio>();
+        clickAudio = gameObject.AddComponent<ClickSound100Audio>();
     }
 
     private void OnDestroy()
@@ -42,6 +56,11 @@ public class DeviceSelector : MonoBehaviour
     {
         if (Input.GetMouseButtonDown(0))
         {
+            if (clickAudio != null)
+            {
+                clickAudio.Play();
+            }
+
             Inspectable picked = DevicePicker.Pick(Input.mousePosition, selectionCamera);
 
             if (picked != null)
@@ -75,6 +94,8 @@ public class DeviceSelector : MonoBehaviour
             return;
         }
 
+        bool emitterAction = false;
+
         if (selected.CanMove)
         {
             // A/D and W/S describe screen-space directions; the device projects them onto
@@ -96,19 +117,40 @@ public class DeviceSelector : MonoBehaviour
 
                 if (newDirection)
                 {
-                    // A tap uses one continuous frame's step; holding the key
-                    // starts continuous movement only after RepeatDelay.
-                    selected.MoveAlongWall(screenInput, Time.deltaTime);
+                    // A tap uses one full-speed frame step and is unchanged.
+                    emitterAction |= selected.MoveAlongWall(screenInput, Time.deltaTime);
                     moveHoldTime = 0f;
+                    moveContinuous = false;
+                    moveDecelerating = false;
+                    moveSpeedScale = 0f;
                 }
                 else
                 {
                     moveHoldTime += Time.deltaTime;
 
-                    if (moveHoldTime >= RepeatDelay)
+                    if (moveContinuous)
                     {
-                        selected.MoveAlongWall(screenInput, Time.deltaTime);
+                        moveSpeedScale = Mathf.MoveTowards(
+                            moveSpeedScale,
+                            1f,
+                            Time.deltaTime / ContinuousRampDuration);
+                        emitterAction |= selected.MoveAlongWall(
+                            screenInput,
+                            Time.deltaTime * moveSpeedScale);
                     }
+                    else if (moveHoldTime >= RepeatDelay)
+                    {
+                        moveContinuous = true;
+                        moveSpeedScale = Mathf.MoveTowards(
+                            0f,
+                            1f,
+                            Time.deltaTime / ContinuousRampDuration);
+                        emitterAction |= selected.MoveAlongWall(
+                            screenInput,
+                            Time.deltaTime * moveSpeedScale);
+                    }
+
+                    moveDecelerating = false;
                 }
 
                 lastMoveInput = screenInput;
@@ -118,6 +160,26 @@ public class DeviceSelector : MonoBehaviour
             {
                 moveHeld = false;
                 moveHoldTime = 0f;
+
+                // Only a long press that already reached continuous movement coasts
+                // to a stop; a tap or a short press stops immediately.
+                if (moveContinuous || moveDecelerating)
+                {
+                    moveContinuous = false;
+                    moveDecelerating = true;
+                    emitterAction |= selected.MoveAlongWall(
+                        lastMoveInput,
+                        Time.deltaTime * moveSpeedScale);
+                    moveSpeedScale = Mathf.MoveTowards(
+                        moveSpeedScale,
+                        0f,
+                        Time.deltaTime / ContinuousRampDuration);
+
+                    if (moveSpeedScale <= 0f)
+                    {
+                        moveDecelerating = false;
+                    }
+                }
             }
         }
 
@@ -135,17 +197,37 @@ public class DeviceSelector : MonoBehaviour
 
                 if (newDirection)
                 {
-                    selected.Rotate(rotate * selected.RotateSpeed * Time.deltaTime);
+                    emitterAction |= selected.Rotate(rotate * selected.RotateSpeed * Time.deltaTime);
                     rotateHoldTime = 0f;
+                    rotateContinuous = false;
+                    rotateDecelerating = false;
+                    rotateSpeedScale = 0f;
                 }
                 else
                 {
                     rotateHoldTime += Time.deltaTime;
 
-                    if (rotateHoldTime >= RepeatDelay)
+                    if (rotateContinuous)
                     {
-                        selected.Rotate(rotate * selected.RotateSpeed * Time.deltaTime);
+                        rotateSpeedScale = Mathf.MoveTowards(
+                            rotateSpeedScale,
+                            1f,
+                            Time.deltaTime / ContinuousRampDuration);
+                        emitterAction |= selected.Rotate(
+                            rotate * selected.RotateSpeed * rotateSpeedScale * Time.deltaTime);
                     }
+                    else if (rotateHoldTime >= RepeatDelay)
+                    {
+                        rotateContinuous = true;
+                        rotateSpeedScale = Mathf.MoveTowards(
+                            0f,
+                            1f,
+                            Time.deltaTime / ContinuousRampDuration);
+                        emitterAction |= selected.Rotate(
+                            rotate * selected.RotateSpeed * rotateSpeedScale * Time.deltaTime);
+                    }
+
+                    rotateDecelerating = false;
                 }
 
                 lastRotateInput = rotate;
@@ -155,8 +237,45 @@ public class DeviceSelector : MonoBehaviour
             {
                 rotateHeld = false;
                 rotateHoldTime = 0f;
+
+                if (rotateContinuous || rotateDecelerating)
+                {
+                    rotateContinuous = false;
+                    rotateDecelerating = true;
+                    emitterAction |= selected.Rotate(
+                        lastRotateInput * selected.RotateSpeed * rotateSpeedScale * Time.deltaTime);
+                    rotateSpeedScale = Mathf.MoveTowards(
+                        rotateSpeedScale,
+                        0f,
+                        Time.deltaTime / ContinuousRampDuration);
+
+                    if (rotateSpeedScale <= 0f)
+                    {
+                        rotateDecelerating = false;
+                    }
+                }
             }
         }
+
+        if (ratchetAudio50 != null)
+        {
+            bool isEmitter = selected.GetComponent<LaserEmitter>() != null;
+            ratchetAudio50.SetActive(isEmitter && emitterAction);
+        }
+
+        if (stoneSlabAudio60 != null)
+        {
+            stoneSlabAudio60.SetActive(UsesStoneSlabAudio(selected) && emitterAction);
+        }
+    }
+
+    private static bool UsesStoneSlabAudio(DeviceSelectable device)
+    {
+        return device.GetComponent<LaserLens>() != null
+            || device.GetComponent<LaserPrism>() != null
+            || device.GetComponent<LaserMirror>() != null
+            || device.GetComponent<LaserConcaveMirror>() != null
+            || device.GetComponent<LaserFilter>() != null;
     }
 
     private void Select(Inspectable info)
@@ -173,10 +292,26 @@ public class DeviceSelector : MonoBehaviour
 
         moveHeld = false;
         moveHoldTime = 0f;
+        moveContinuous = false;
+        moveDecelerating = false;
+        moveSpeedScale = 0f;
         rotateHeld = false;
         rotateHoldTime = 0f;
+        rotateContinuous = false;
+        rotateDecelerating = false;
+        rotateSpeedScale = 0f;
         selectedInfo = info;
         selected = info != null ? info.GetComponent<DeviceSelectable>() : null;
+
+        if (ratchetAudio50 != null)
+        {
+            ratchetAudio50.SetActive(false);
+        }
+
+        if (stoneSlabAudio60 != null)
+        {
+            stoneSlabAudio60.SetActive(false);
+        }
 
         if (selected != null)
         {

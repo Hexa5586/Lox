@@ -20,6 +20,7 @@ public class LaserEmitter : MonoBehaviour
     private LineRenderer beam;
     private Material beamMaterialTemplate;
     private Material beamGlowTemplate;
+    private Shader beamCoreShader;
     private LaserMirror[] mirrors;
     private LaserConcaveMirror[] concaveMirrors;
     private LaserWall[] walls;
@@ -32,11 +33,23 @@ public class LaserEmitter : MonoBehaviour
     private readonly List<Vector3> segmentStarts = new List<Vector3>(8);
     private readonly List<Vector3> segmentEnds = new List<Vector3>(8);
     private readonly List<LightColor> segmentColors = new List<LightColor>(8);
+    private readonly List<Vector3> previousTargetStarts = new List<Vector3>(8);
+    private readonly List<Vector3> previousTargetEnds = new List<Vector3>(8);
+    private readonly List<LightColor> previousTargetColors = new List<LightColor>(8);
+    private readonly List<Vector3> transitionStartStarts = new List<Vector3>(8);
+    private readonly List<Vector3> transitionStartEnds = new List<Vector3>(8);
+    private readonly List<Vector3> displayedStarts = new List<Vector3>(8);
+    private readonly List<Vector3> displayedEnds = new List<Vector3>(8);
+    private bool hasDisplayedPath;
+    private float beamTransitionElapsed;
     private readonly List<LineRenderer> beamSegments = new List<LineRenderer>(8);
     private readonly List<LineRenderer> glowSegments = new List<LineRenderer>(8);
 
     private const float GlowWidthScale = 3.0f;
     private const float GlowAlpha = 0.28f;
+    private const float BeamTransitionDuration = 0.08f;
+    private const float TargetChangeEpsilonSqr = 1e-12f;
+    private const float ColorMatchEpsilon = 1e-4f;
 
     public string ColorId => colorId;
 
@@ -75,6 +88,7 @@ public class LaserEmitter : MonoBehaviour
 
         var assets = Resources.Load<LevelAssets>("LevelAssets");
         beamGlowTemplate = assets == null ? null : assets.FindMaterial("BeamGlow");
+        beamCoreShader = Resources.Load<Shader>("Shaders/LaserBeam");
 
         string beamName = string.IsNullOrEmpty(beamId) ? colorId : beamId;
         var beamTransform = transform.parent != null
@@ -87,7 +101,12 @@ public class LaserEmitter : MonoBehaviour
 
             if (beam != null)
             {
-                if (beam.sharedMaterial != null)
+                if (beamCoreShader != null)
+                {
+                    beamMaterialTemplate = new Material(beamCoreShader);
+                    beam.sharedMaterial = new Material(beamMaterialTemplate);
+                }
+                else if (beam.sharedMaterial != null)
                 {
                     beamMaterialTemplate = new Material(beam.sharedMaterial);
                     beam.sharedMaterial = new Material(beamMaterialTemplate);
@@ -152,6 +171,7 @@ public class LaserEmitter : MonoBehaviour
         segmentColors.Clear();
 
         TraceBeam(origin, aim, beamColor, 0, null);
+        UpdateDisplayedBeam(Time.deltaTime);
         RenderBeam();
     }
 
@@ -439,6 +459,120 @@ public class LaserEmitter : MonoBehaviour
         segmentColors.Add(color);
     }
 
+    private void UpdateDisplayedBeam(float deltaTime)
+    {
+        int segmentCount = segmentColors.Count;
+        bool topologyMatches = hasDisplayedPath
+            && displayedStarts.Count == segmentCount
+            && previousTargetStarts.Count == segmentCount
+            && previousTargetEnds.Count == segmentCount
+            && previousTargetColors.Count == segmentCount
+            && ColorsMatch();
+
+        if (!topologyMatches)
+        {
+            SnapDisplayedBeam();
+            return;
+        }
+
+        bool targetChanged = false;
+
+        for (int i = 0; i < segmentCount; i++)
+        {
+            if ((segmentStarts[i] - previousTargetStarts[i]).sqrMagnitude > TargetChangeEpsilonSqr
+                || (segmentEnds[i] - previousTargetEnds[i]).sqrMagnitude > TargetChangeEpsilonSqr)
+            {
+                targetChanged = true;
+                break;
+            }
+        }
+
+        if (targetChanged)
+        {
+            for (int i = 0; i < segmentCount; i++)
+            {
+                transitionStartStarts[i] = displayedStarts[i];
+                transitionStartEnds[i] = displayedEnds[i];
+                previousTargetStarts[i] = segmentStarts[i];
+                previousTargetEnds[i] = segmentEnds[i];
+                previousTargetColors[i] = segmentColors[i];
+            }
+
+            beamTransitionElapsed = 0f;
+        }
+
+        beamTransitionElapsed += deltaTime;
+        float t = Mathf.Clamp01(beamTransitionElapsed / BeamTransitionDuration);
+
+        for (int i = 0; i < segmentCount; i++)
+        {
+            displayedStarts[i] = Vector3.LerpUnclamped(
+                transitionStartStarts[i],
+                segmentStarts[i],
+                t);
+            displayedEnds[i] = Vector3.LerpUnclamped(
+                transitionStartEnds[i],
+                segmentEnds[i],
+                t);
+        }
+    }
+
+    private bool ColorsMatch()
+    {
+        for (int i = 0; i < segmentColors.Count; i++)
+        {
+            LightColor a = segmentColors[i];
+            LightColor b = previousTargetColors[i];
+
+            if (Mathf.Abs(a.R - b.R) > ColorMatchEpsilon
+                || Mathf.Abs(a.G - b.G) > ColorMatchEpsilon
+                || Mathf.Abs(a.B - b.B) > ColorMatchEpsilon)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void SnapDisplayedBeam()
+    {
+        int segmentCount = segmentColors.Count;
+        displayedStarts.Clear();
+        displayedEnds.Clear();
+        previousTargetStarts.Clear();
+        previousTargetEnds.Clear();
+        previousTargetColors.Clear();
+        transitionStartStarts.Clear();
+        transitionStartEnds.Clear();
+
+        for (int i = 0; i < segmentCount; i++)
+        {
+            displayedStarts.Add(segmentStarts[i]);
+            displayedEnds.Add(segmentEnds[i]);
+            previousTargetStarts.Add(segmentStarts[i]);
+            previousTargetEnds.Add(segmentEnds[i]);
+            previousTargetColors.Add(segmentColors[i]);
+            transitionStartStarts.Add(segmentStarts[i]);
+            transitionStartEnds.Add(segmentEnds[i]);
+        }
+
+        hasDisplayedPath = true;
+        beamTransitionElapsed = BeamTransitionDuration;
+    }
+
+    private void ClearDisplayedBeam()
+    {
+        hasDisplayedPath = false;
+        displayedStarts.Clear();
+        displayedEnds.Clear();
+        previousTargetStarts.Clear();
+        previousTargetEnds.Clear();
+        previousTargetColors.Clear();
+        transitionStartStarts.Clear();
+        transitionStartEnds.Clear();
+    }
+
     private void RenderBeam()
     {
         int segmentCount = segmentColors.Count;
@@ -452,9 +586,11 @@ public class LaserEmitter : MonoBehaviour
                 return;
             }
 
+            Vector3 start = displayedStarts[i];
+            Vector3 end = displayedEnds[i];
             segment.positionCount = 2;
-            segment.SetPosition(0, segmentStarts[i]);
-            segment.SetPosition(1, segmentEnds[i]);
+            segment.SetPosition(0, start);
+            segment.SetPosition(1, end);
 
             if (segment.sharedMaterial != null)
             {
@@ -465,8 +601,8 @@ public class LaserEmitter : MonoBehaviour
             {
                 LineRenderer glow = glowSegments[i];
                 glow.positionCount = 2;
-                glow.SetPosition(0, segmentStarts[i]);
-                glow.SetPosition(1, segmentEnds[i]);
+                glow.SetPosition(0, start);
+                glow.SetPosition(1, end);
 
                 if (glow.sharedMaterial != null)
                 {
@@ -493,6 +629,8 @@ public class LaserEmitter : MonoBehaviour
 
     private void HideBeam()
     {
+        ClearDisplayedBeam();
+
         for (int i = 0; i < beamSegments.Count; i++)
         {
             beamSegments[i].positionCount = 0;

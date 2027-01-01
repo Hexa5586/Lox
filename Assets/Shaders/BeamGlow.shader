@@ -17,6 +17,7 @@ Shader "Lox/BeamGlow"
 
         Blend SrcAlpha One
         ZWrite Off
+        ZTest LEqual
         Cull Off
 
         Pass

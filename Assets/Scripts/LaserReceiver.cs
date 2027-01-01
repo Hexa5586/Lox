@@ -14,6 +14,7 @@ public class LaserReceiver : MonoBehaviour
     [SerializeField] private Vector2 hitCenterOffset;
 
     private readonly List<LightColor> beams = new List<LightColor>(4);
+    private BellRingSound70Audio bellAudio;
     private bool receiving;
 
     public string ColorId => colorId;
@@ -110,6 +111,16 @@ public class LaserReceiver : MonoBehaviour
         beams.Add(color);
     }
 
+    private void Awake()
+    {
+        bellAudio = GetComponent<BellRingSound70Audio>();
+
+        if (bellAudio == null)
+        {
+            bellAudio = gameObject.AddComponent<BellRingSound70Audio>();
+        }
+    }
+
     private void OnEnable()
     {
         if (!Active.Contains(this))
@@ -147,6 +158,11 @@ public class LaserReceiver : MonoBehaviour
         }
 
         receiving = value;
+
+        if (value && bellAudio != null)
+        {
+            bellAudio.Play();
+        }
 
         if (lamp != null)
         {

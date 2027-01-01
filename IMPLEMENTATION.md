@@ -57,21 +57,23 @@
 **已实现：**
 
 - Tuanjie `2022.3.62t18` 工程、`Main.unity`、Windows x86_64 构建。
-- 无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时双层壳表现壁厚、`Lox/FrostedAluminum` 磨砂铝合金包边）、`#bbbbbb` 缎面磨砂玻璃内胆、六个 `FaceRoot`。
+- 无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时双层壳表现壁厚、场景固化的 `Lox/FrostedAluminum` 磨砂铝合金包边）、`#bbbbbb` 缎面磨砂玻璃内胆、六个 `FaceRoot`。
 - 24 段边界墙（`#777777`）；固定墙、平面镜和凹面镜由关卡 JSON 生成。
 - 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、5 面平面镜（1 面可移动、4 面固定）、5 段不可点选墙、顶面总锁底座、6 盏环灯和 1 盏中心白灯。
 - 选中、`#ffff77` 二维轮廓描边、沿轴移动/旋转、摄像机参考系、盒子拖动/吸附/数字键盘旋转。
 - 简化面内激光：接收器、平面镜反射、墙体阻挡、柱面凸透镜折射、三棱镜 R/G/B 分光。
 - 颜色核心：16 色 `Palette`、`LightColor`/`MixResult`、混色与调色板拟合（`ColorMath`）。
 - 三棱镜：`LaserPrism` + `PrismMesh`，等边三角直棱柱；白光/复合光进入时按 R/G/B 分量拆成独立分支，每个分量使用独立折射率并支持全反射。
-- 滤光片仿真：`LaserFilter` 按分量吸收，命中极窄端时阻断；光束按段使用滤光后的颜色渲染；接收器按拟合后的调色板 ID 判定，亮度不敏感，支持多束光进入同一接收器。
+- 方向光阴影：场景方向光俯角为 -45°（原 -50° 下移 5°，`Main.unity` 中光源旋转 `(0.3696438, -0.2391176, 0.0990458, 0.8923991)`，修改前场景备份位于 `C:\Users\HoshiInori\AppData\Local\Temp\opencode\Main.unity.before_light_lower.bak`）；`LevelShadowController` 运行时配置场景方向光为 `LightShadows.Soft`（`shadowStrength = 0.45`、`QualitySettings.shadowDistance = 16`（覆盖摄像机 z=-10 处整个盒子外接半径约 4.88 的所有旋转姿态）、2 级级联、`shadowCascade2Split = 0.5625`（约 9/7 分配）、`shadowBias = 0.01`、`shadowNormalBias = 0.05`、`shadowNearPlane = 0.1`），把 `Shell/AluminumEdging` 铝包边设为投射并接收阴影（实体金属遮挡主方向光）；`BoundaryWalls` 设为投射并接收阴影；`Shell` 下除铝包边外的透明亚克力外壳设为不投影、不接收；`Liner` 内胆也参与投射并接收阴影（封闭盒体阻挡外部主方向光）。`DeviceConfigLoader.IsOpaqueShadowDevice` 对 `emitter`/`receiver`/`mirror`/`concave_mirror`/`wall` 开启投影与接收；`cylindrical_lens`/`filter`/`prism` 强制关闭；`LaserLock` 锁体与锁盖开启投影/接收；总锁 `BaseRing`、`LidDisc`、`ButtonBase`、`EndButtonDisc` 开启投影/接收，总锁指示灯、`EndSymbol` 贴花与 `PulseRing` 保持关闭。`FrostedAluminum.shader` 增加 `multi_compile_fwdbase`、阴影接收与 `ShadowCaster` Pass；`SatinFrostedGlass.shader` 同样增加阴影接收与 `ShadowCaster`，并在 ForwardBase 中使用 9-tap 宽 PCF（半径约 0.0016×w）做磨砂羽化。
+- 关卡背景：`Assets/Resources/Textures/Level1Bg1080.png`（1920×1080）由 `LevelBackgroundScroller` 在场景加载后自动创建并 `DontDestroyOnLoad`。它创建深度 `-100` 的正交背景摄像机、仅渲染第 30 层的全屏 Quad（`Resources/Shaders/LevelBackground.shader`），主摄像机改为 `Depth Only` 清屏并排除第 30 层；贴图 `wrapMode = Repeat`、`filterMode = Bilinear`，Quad 高度始终铺满窗口，UV 横向按屏幕宽高比/图片宽高比缩放，`mainTextureOffset.x` 以 `Time.unscaledDeltaTime / 90f` 向左滚动并 `Repeat` 循环；背景着色器按屏幕宽高比归一化半径对四角做 `smoothstep` 暗角（默认 `_VignetteStart = 0.35`、`_VignetteStrength = 0.75`），只影响背景层。
+- 滤光片仿真：`LaserFilter` 按分量吸收，命中极窄端时阻断；光束按段使用滤光后的颜色渲染；接收器按拟合后的调色板 ID 判定，亮度不敏感，支持多束光进入同一接收器。`LaserEmitter` 的视觉光路在拓扑（线段数、顺序、颜色）不变时用 `BeamTransitionDuration = 0.08s` 对每段起点/终点做线性匀速插值，拓扑变化直接切换；玩法判定与接收器光束收集仍使用当帧精确追踪结果。光束核心材质在运行时改用 `Resources/Shaders/LaserBeam.shader`（`Transparent` 队列、`Blend SrcAlpha OneMinusSrcAlpha`、`ZWrite Off`、`ZTest LEqual`），光晕 `BeamGlow.shader` 同样显式 `ZTest LEqual`，避免光束穿透不透明铝包边。
 - 锁：`LaserLock` 覆盖器件、圆半径阻断光线、按全局颜色解锁、开盖与筒壁下沉、JSON `unlockRequires`；小型锁顶部用所需颜色球冠指示灯，总锁使用环形灯；锁体、锁盖和总锁底座统一使用 `LockBase.mat`（`Lox/SatinFrostedGlass`，深灰锁体色）。
 - back 面“可移动平面镜 + 固定平面镜 + 凹面镜 + 3 段墙”关卡、left 面“三发射器 + 自由移动凸透镜”关卡。
 - 黄面（right / Y）关卡：左侧白色光源、顶部白色光源（G+B 解锁）、45° 橄榄透镜、两段斜墙、绿色/黄色滤光片、右下角青色光源、`G+C` 接收器、`G+C` 锁覆盖的黄色接收器。
 - 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`DeviceConfigLoader` 在 `Start` 中生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
-- 计时/重开/通关 UI：右上角计时器、左上角无外框的退出与重新开始图标按钮、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。
+- 计时/重开/通关 UI：右上角计时器、左上角 `Pause` 暂停按钮及其二级弹窗（`Exit`、`Restart`、占位 `Settings`、`Resume` 四个 100×100 图标按钮）、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。
 
 **尚未实现：**
 
@@ -1593,7 +1595,7 @@ Main.unity
       └─ Bottom
 ```
 
-- `Shell`：边长 `side` 的 Cube，透明亚克力材质，无碰撞体或放在 `Ignore Raycast`；运行时由 `AcrylicShellThickness` 生成 `InnerShell` 子物体（缩放到 `0.95`）来表现壁厚，由 `AcrylicShellAluminumEdging` 生成 `AluminumEdging` 子物体包住所有棱。
+- `Shell`：边长 `side` 的 Cube，透明亚克力材质，无碰撞体或放在 `Ignore Raycast`；运行时由 `AcrylicShellThickness` 生成 `InnerShell` 子物体（缩放到 `0.95`）来表现壁厚；`AluminumEdging` 子物体固化在场景中，包住所有棱。
 - `Liner`：边长 `linerSide` 的 Cube，缎面磨砂玻璃材质，放在 `Occluder` 层，有 Collider。
 - `Faces/<Face>`：空物体，位置/旋转按 `FaceDefinition` 设置。
 - 器件是 `FaceRoot` 下的 prefab 实例。
@@ -1631,14 +1633,14 @@ Main.unity
 - 厚度：`AcrylicShellThickness` 在运行时在外壳内生成 `InnerShell`，缩放 `0.95`，形成约 `0.1375` 世界单位的壁厚；两层壳的棱边产生可见的双层边缘和视差。
 - 外壳主体额外绘制 `_ThicknessWidth 0.03` 的厚度带，用低 alpha 的白色填充两层棱边之间，避免厚度区域呈现为黑色缝隙。
 - 参数：`_EdgeCoreWidth 0.004`、`_EdgeHaloWidth 0.014`、`_EdgeAlpha 0.1`、`_EdgeGlow 0.38`、`_ThicknessWidth 0.03`、`_ThicknessAlpha 0.04`、`_ThicknessGlow 0.09`、`_FresnelPower 4`、`_ReflectionStrength 0.3`。棱边高光比上一版略微减淡。
-- 磨砂铝合金包边由 `AcrylicShellAluminumEdging` 在运行时生成 `AluminumEdging` 网格：6 个面的圆角窗框、12 条圆棱条、8 个角球和 8 个内侧角块；总宽度取 `0.0909`（`0.1 / 1.1`），约等于边界墙高度；外表面比外壳高 `0.012`。
+- 磨砂铝合金包边固化为 `Shell/AluminumEdging` 子物体（`Main.unity`）与网格资产 `Assets/Meshes/ShellAluminumEdging.asset`（由 `ShellAluminumEdgingMesh` 生成后烘焙）：6 个面的圆角窗框、12 条圆棱条、8 个角球和 8 个内侧角块；总宽度取 `0.0909`（`0.1 / 1.1`），约等于边界墙高度；外表面比外壳高 `0.012`。
 - 圆角参数：外棱圆角 `edgeRadius = 0.018`，窗口内角圆角 `innerCornerRadius = 0.03`。铝合金包边不投影。
 
 磨砂铝合金（`Assets/Shaders/FrostedAluminum.shader`）：
 
 - `Cull Off` 双面绘制，避免包边拼接处因绕序出现缺面。
 - `_Color (0.42, 0.44, 0.46)`、`_Metallic 0.35`、`_Smoothness 0.35`、`_SpecularStrength 0.6`、`_ReflectionStrength 0.5`；整体是偏中灰、低反射的磨砂铝合金效果，而不是镜面钢。
-- 包边使用 `LevelAssets` 中的 `FrostedAluminumEdge` 材质。
+- 包边的 `MeshRenderer` 直接引用 `FrostedAluminumEdge` 材质资产。
 
 缎面磨砂玻璃（`Assets/Shaders/SatinFrostedGlass.shader`）：
 
@@ -1758,7 +1760,7 @@ if (Physics.Raycast(camera.ScreenPointToRay(mousePos), out var hit, 100f, mask))
     - 第二个 Pass 在裁剪空间沿屏幕方向向外扩张固定像素数，并忽略 stencil 标记的足迹区域。
     - 结果是当前视图下的二维轮廓描边，不填充器件内部，也不随盒子旋转失效；被墙体/内胆挡住时由深度测试自然隐藏。
   - 移动：沿所在墙双向移动；`A/D`、`W/S` 按屏幕方向解释，再投影到器件唯一可移动的轴上；范围 `±0.43`。
-  - 旋转：`←/→`，绕面法线旋转，速度 `45°/s`；不限制角度。平移/旋转按键刚按下时执行一个与连续操作相同的单帧步长，持续按住 `0.5s` 后才进入连续操作。
+  - 旋转：`←/→`，绕面法线旋转，最高速度 `45°/s`；不限制角度。平移/旋转按键刚按下时执行一个与连续操作相同的单帧步长，持续按住 `0.5s` 后才进入连续操作；连续操作开始时速度在 `0.05s` 内从零线性升到最高速，松开后 `0.05s` 内从当前速度线性减到零（单点/短按立即停止，不滑行）。`DeviceSelector` 使用 `DefaultExecutionOrder(-100)`，保证移动后同帧由 `LaserEmitter` 求光束。
   - 激光：`LaserEmitter` 每帧按当前朝向做面内射线；命中接收器时同色需求灯熄灭，未命中时保持点亮。
 - 锁定器件（当前实现）：
   - `LaserLock` 挂在被锁器件上；`Awake` 隐藏器件渲染器并关闭它的 Collider，锁的视觉对象建在同级的面节点下。
@@ -1826,7 +1828,7 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 
 - `←` / `→` 绕子谜题面法线旋转。
 - 左/右方向按屏幕逆/顺时针解释；内部根据面法线朝向摄像机的方向修正局部符号。
-- 旋转速度 `45°/s`；刚按下时执行一个与连续帧相同的步长（`rotateSpeed * deltaTime`），持续按住 `0.5s` 后才连续旋转。
+- 旋转最高速度 `45°/s`；刚按下时执行一个与连续帧相同的步长（`rotateSpeed * deltaTime`），持续按住 `0.5s` 后才连续旋转；连续旋转开始时在 `0.05s` 内从零线性升到最高速，松开后 `0.05s` 内从当前速度线性减到零（单点/短按立即停止）。
 - 角度范围由关卡 JSON 的 `rotationMin` / `rotationMax` 提供（当前 `-360°..360°`）。
 - 对发射器，旋转会改变出射方向；接收器旋转只改变外观（命中区域仍是圆）。
 
@@ -1855,7 +1857,7 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 
 当前 HUD 由三个运行时创建的 IMGUI 组件组成：`KeyHintUI`（左下角键位提示）、`DeviceInfoUI`（右下角器件信息）和 `GameFlowUI`（计时、重新开始、`⊙` 与通关对话框）。
 
-- 左上：`Exit.png` 与 `Restart.png` 两个无外框图标按钮并排，退出按钮在重新开始按钮左侧；点击退出弹出同风格确认窗口。计时尚未开始时，重新开始按钮右侧显示鼠标左键图标与 `W` 键图标（高度与计时器字体高度一致），表示按鼠标或键盘开始计时。
+- 左上：`Pause.png` 无外框图标按钮；点击弹出居中的暂停二级弹窗（半透明遮罩 + 面板），弹窗内从左到右为 `Exit`、`Restart`、`Settings`、`Resume` 四个 100×100（按 `scale` 缩放）图标按钮。`Exit` 打开同风格退出确认窗口（取消后返回暂停菜单，确认后退出游戏）；`Restart` 重开；`Settings` 目前仅占位（图标为实心圆内的齿轮镂空图案）；`Resume` 关闭弹窗继续。计时仍在第一次鼠标按下/键盘按下时开始，但左上角不再显示鼠标左键 / `W` 提示标识。
 - 右上：计时器，粗体微软雅黑，颜色 `#999999`，格式 `mm:ss.cc`；等待输入时显示 `00:00.00`。
 - 计时在进入游戏或重开后第一次鼠标按下/键盘按下时开始；总锁所有指示灯熄灭时停止并锁存最终用时。
 - 调试作弊：任意时刻连续输入 `↑↑↓↓←→←→BABA`，熄灭总锁的六盏环灯和中心白灯，并直接进入通关状态、露出 `⊙` 按钮；按下 `⊙` 可打开通关对话框。作弊不改变接收器或锁状态，重新开始后恢复。
@@ -2062,7 +2064,7 @@ void ApplyResult(SimulationResult result)
 - 左上角 `重新开始` 按钮，或通关对话框的“确定”按钮。
 - `GameFlowUI` 持久化在 `DontDestroyOnLoad`，收到 `SceneManager.sceneLoaded` 后重置计时、`⊙` 按钮和对话框状态。
 - 场景重新加载会重建全部器件、锁、激光和灯，使谜题回到初始状态。
-- `AcrylicShellThickness` 与 `AcrylicShellAluminumEdging` 原本只在启动时挂到 `Shell`；现在同时监听 `SceneManager.sceneLoaded`，重载后重新挂载，恢复内层壳、包边以及包边的圆角。
+- `AcrylicShellThickness` 原本只在启动时挂到 `Shell`；现在同时监听 `SceneManager.sceneLoaded`，重载后重新挂载，恢复内层壳。包边已固化在场景中，随场景重载直接恢复。
 - 计时清零，并等待下一次鼠标按下或键盘按下来开始。
 - 初版直接重载场景，避免维护一整套手动复位逻辑。
 

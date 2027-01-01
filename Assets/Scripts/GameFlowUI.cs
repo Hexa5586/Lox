@@ -28,14 +28,14 @@ public class GameFlowUI : MonoBehaviour
     private Texture2D buttonActive;
     private Texture2D modalBackground;
     private Texture2D overlay;
-    private Texture2D mouseIcon;
-    private Texture2D keyIcon;
     private Texture2D restartIcon;
     private Texture2D exitIcon;
+    private Texture2D pauseIcon;
+    private Texture2D settingsIcon;
+    private Texture2D resumeIcon;
 
     private GUIStyle timerStyle;
     private GUIStyle restartButtonStyle;
-    private GUIStyle hintStyle;
     private GUIStyle dialogTitleStyle;
     private GUIStyle dialogTimeStyle;
     private GUIStyle dialogButtonStyle;
@@ -49,6 +49,7 @@ public class GameFlowUI : MonoBehaviour
     private bool solved;
     private bool dialogOpen;
     private bool restartPending;
+    private bool pauseMenuOpen;
     private bool exitDialogOpen;
     private bool quitPending;
     private int cheatStep;
@@ -76,10 +77,11 @@ public class GameFlowUI : MonoBehaviour
         buttonActive = CreateSolidTexture(new Color(0.30f, 0.30f, 0.30f, 1f));
         modalBackground = CreateSolidTexture(new Color(0.08f, 0.08f, 0.08f, 0.96f));
         overlay = CreateSolidTexture(new Color(0f, 0f, 0f, 0.55f));
-        mouseIcon = LoadIcon("Icons/MouseLeft");
-        keyIcon = LoadIcon("Icons/W");
         restartIcon = LoadIcon("Icons/Restart");
         exitIcon = LoadIcon("Icons/Exit");
+        pauseIcon = LoadIcon("Icons/Pause");
+        settingsIcon = LoadIcon("Icons/Settings");
+        resumeIcon = LoadIcon("Icons/Resume");
 
         uiFont = Font.CreateDynamicFontFromOSFont(
             new[] { "Microsoft YaHei", "SimHei", "Arial" },
@@ -91,7 +93,6 @@ public class GameFlowUI : MonoBehaviour
         }
 
         timerStyle = CreateLabelStyle(TextAnchor.MiddleRight, TimerColor);
-        hintStyle = CreateLabelStyle(TextAnchor.MiddleCenter, TimerColor);
         dialogTitleStyle = CreateLabelStyle(TextAnchor.MiddleCenter, DialogTitleColor);
         dialogTimeStyle = CreateLabelStyle(TextAnchor.MiddleCenter, TimerColor);
         restartButtonStyle = CreateButtonStyle(TextAnchor.MiddleCenter, TimerColor);
@@ -128,6 +129,7 @@ public class GameFlowUI : MonoBehaviour
         solved = false;
         dialogOpen = false;
         restartPending = false;
+        pauseMenuOpen = false;
         exitDialogOpen = false;
         quitPending = false;
         cheatStep = 0;
@@ -286,6 +288,12 @@ public class GameFlowUI : MonoBehaviour
             return;
         }
 
+        if (pauseMenuOpen)
+        {
+            DrawPauseMenu(scale);
+            return;
+        }
+
         DrawTopBar(scale);
 
         if (dialogOpen)
@@ -310,60 +318,83 @@ public class GameFlowUI : MonoBehaviour
         GUI.Label(timerRect, FormatTime(CurrentTime), timerStyle);
 
         restartButtonStyle.fontSize = Mathf.RoundToInt(20f * scale);
-        var exitRect = new Rect(margin, margin, barHeight, barHeight);
+        var pauseRect = new Rect(margin, margin, barHeight, barHeight);
 
-        if (GUI.Button(exitRect, GUIContent.none, restartButtonStyle))
+        if (GUI.Button(pauseRect, GUIContent.none, restartButtonStyle))
         {
-            exitDialogOpen = true;
+            pauseMenuOpen = true;
         }
 
         float iconSize = 34f * scale;
         DrawTexture(
             new Rect(
-                exitRect.center.x - iconSize * 0.5f,
-                exitRect.center.y - iconSize * 0.5f,
+                pauseRect.center.x - iconSize * 0.5f,
+                pauseRect.center.y - iconSize * 0.5f,
                 iconSize,
                 iconSize),
-            exitIcon);
+            pauseIcon);
+    }
 
-        var restartRect = new Rect(
-            exitRect.xMax + 12f * scale,
-            margin,
-            barHeight,
-            barHeight);
+    private void DrawPauseMenu(float scale)
+    {
+        GUI.DrawTexture(
+            new Rect(0f, 0f, Screen.width, Screen.height),
+            overlay);
 
+        float buttonSize = 100f * scale;
+        float buttonGap = 32f * scale;
+        float padding = 40f * scale;
+
+        float maxPanelWidth = Screen.width - 40f * scale;
+        if (buttonSize * 4f + buttonGap * 3f + padding * 2f > maxPanelWidth)
+        {
+            float fittedWidth = Mathf.Max(0f, maxPanelWidth - padding * 2f - buttonGap * 3f);
+            buttonSize = fittedWidth * 0.25f;
+        }
+
+        float panelWidth = buttonSize * 4f + buttonGap * 3f + padding * 2f;
+        float panelHeight = buttonSize + padding * 2f;
+        var panel = new Rect(
+            (Screen.width - panelWidth) * 0.5f,
+            (Screen.height - panelHeight) * 0.5f,
+            panelWidth,
+            panelHeight);
+
+        GUI.DrawTexture(panel, modalBackground);
+
+        float buttonY = panel.y + padding;
+        float x = panel.x + padding;
+
+        var exitRect = new Rect(x, buttonY, buttonSize, buttonSize);
+        if (GUI.Button(exitRect, GUIContent.none, restartButtonStyle))
+        {
+            exitDialogOpen = true;
+        }
+        DrawTexture(exitRect, exitIcon);
+
+        x = exitRect.xMax + buttonGap;
+        var restartRect = new Rect(x, buttonY, buttonSize, buttonSize);
         if (GUI.Button(restartRect, GUIContent.none, restartButtonStyle))
         {
             RequestRestart();
         }
+        DrawTexture(restartRect, restartIcon);
 
-        DrawTexture(
-            new Rect(
-                restartRect.center.x - iconSize * 0.5f,
-                restartRect.center.y - iconSize * 0.5f,
-                iconSize,
-                iconSize),
-            restartIcon);
-
-        if (!waitingForStart)
+        x = restartRect.xMax + buttonGap;
+        var settingsRect = new Rect(x, buttonY, buttonSize, buttonSize);
+        if (GUI.Button(settingsRect, GUIContent.none, restartButtonStyle))
         {
-            return;
+            // Placeholder: settings panel is not implemented yet.
         }
+        DrawTexture(settingsRect, settingsIcon);
 
-        float hintIconSize = timerFontSize;
-        float iconY = margin + (barHeight - hintIconSize) * 0.5f;
-        float iconX = restartRect.xMax + 18f * scale;
-        float slashWidth = 15f * scale;
-
-        hintStyle.fontSize = Mathf.RoundToInt(18f * scale);
-        DrawTexture(new Rect(iconX, iconY, hintIconSize, hintIconSize), mouseIcon);
-        GUI.Label(
-            new Rect(iconX + hintIconSize, margin, slashWidth, barHeight),
-            "/",
-            hintStyle);
-        DrawTexture(
-            new Rect(iconX + hintIconSize + slashWidth, iconY, hintIconSize, hintIconSize),
-            keyIcon);
+        x = settingsRect.xMax + buttonGap;
+        var resumeRect = new Rect(x, buttonY, buttonSize, buttonSize);
+        if (GUI.Button(resumeRect, GUIContent.none, restartButtonStyle))
+        {
+            pauseMenuOpen = false;
+        }
+        DrawTexture(resumeRect, resumeIcon);
     }
 
     private void DrawDialog(float scale)
@@ -488,6 +519,8 @@ public class GameFlowUI : MonoBehaviour
         }
 
         restartPending = true;
+        pauseMenuOpen = false;
+        exitDialogOpen = false;
         waitingForStart = true;
         timerRunning = false;
         solved = false;

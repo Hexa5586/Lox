@@ -30,7 +30,6 @@ public class DeviceSelector : MonoBehaviour
     private float rotateSpeedScale;
     private RatchetLoop50Audio ratchetAudio50;
     private StoneSlabLoop60Audio stoneSlabAudio60;
-    private ClickSound100Audio clickAudio;
 
     public DeviceSelectable Selected => selected;
     public Inspectable SelectedInfo => selectedInfo;
@@ -41,7 +40,6 @@ public class DeviceSelector : MonoBehaviour
         selectionCamera = Camera.main;
         ratchetAudio50 = gameObject.AddComponent<RatchetLoop50Audio>();
         stoneSlabAudio60 = gameObject.AddComponent<StoneSlabLoop60Audio>();
-        clickAudio = gameObject.AddComponent<ClickSound100Audio>();
     }
 
     private void OnDestroy()
@@ -56,11 +54,6 @@ public class DeviceSelector : MonoBehaviour
     {
         if (Input.GetMouseButtonDown(0))
         {
-            if (clickAudio != null)
-            {
-                clickAudio.Play();
-            }
-
             Inspectable picked = DevicePicker.Pick(Input.mousePosition, selectionCamera);
 
             if (picked != null)

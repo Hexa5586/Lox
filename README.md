@@ -154,7 +154,7 @@
 | 暂停菜单 | 左上角 `Pause` 暂停图标按钮，弹出二级弹窗 |
 | 退出游戏 | 暂停弹窗中的 `Exit` 图标按钮，弹出确认窗口后退出 |
 | 重新开始 | 暂停弹窗中的 `Restart` 图标按钮；通关对话框的“确定”效果相同 |
-| 暂停弹窗其他按钮 | `Settings` 为占位按钮；`Resume` 关闭弹窗继续游戏 |
+| 暂停弹窗其他按钮 | `Settings` 打开音量设置窗口（音乐/音效滑条）；`Resume` 关闭弹窗继续游戏 |
 | 全屏 / 窗口切换 | `F11` 或 `Alt+Enter`；窗口模式下可拖动边缘缩放或最大化 |
 
 > 盒子和器件的移动/旋转方向以摄像机参考系为准。数字键盘旋转当前使用摄像机右/上/前轴。
@@ -201,6 +201,7 @@
 - C#
 - 关卡数据使用 JSON，由 `JsonUtility` + `DeviceConfigLoader` 读取
 - UI 使用内置 IMGUI，不依赖 `com.unity.ugui`
+- 字体使用小米 MiSans SemiBold（`Assets/Resources/Fonts/MiSans-Semibold.ttf`），软件右下角标注 `Uses MiSans Fonts by Xiaomi Inc.`
 - 目标平台：Windows x86_64
 
 ## 运行与构建

@@ -35,16 +35,9 @@ public class DeviceInfoUI : MonoBehaviour
 
         colorDot = CreateCircleTexture(32);
 
-        Font font = Font.CreateDynamicFontFromOSFont(
-            new[] { "Microsoft YaHei", "SimHei", "Arial" },
-            20);
+        Font font = UiFont.Get();
 
-        if (font == null)
-        {
-            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        }
-
-        titleStyle = CreateStyle(font, TitleColor, TextAnchor.UpperLeft, FontStyle.Bold);
+        titleStyle = CreateStyle(font, TitleColor, TextAnchor.UpperLeft, FontStyle.Normal);
         descriptionStyle = CreateStyle(font, DescriptionColor, TextAnchor.UpperLeft, FontStyle.Normal);
         descriptionStyle.wordWrap = true;
         recipeStyle = CreateStyle(font, RecipeColor, TextAnchor.MiddleLeft, FontStyle.Normal);

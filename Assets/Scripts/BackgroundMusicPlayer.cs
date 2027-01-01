@@ -8,6 +8,8 @@ public class BackgroundMusicPlayer : MonoBehaviour
 
     private static BackgroundMusicPlayer instance;
 
+    private AudioSource source;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Bootstrap()
     {
@@ -31,11 +33,11 @@ public class BackgroundMusicPlayer : MonoBehaviour
 
         instance = this;
 
-        var source = gameObject.AddComponent<AudioSource>();
+        source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 0f;
-        source.volume = PlaybackVolume;
+        source.volume = PlaybackVolume * AudioVolumeSettings.MusicVolume;
         source.clip = Resources.Load<AudioClip>(ClipResourcePath);
 
         if (source.clip == null)
@@ -45,6 +47,21 @@ public class BackgroundMusicPlayer : MonoBehaviour
         }
 
         source.Play();
+    }
+
+    private void Update()
+    {
+        if (source == null)
+        {
+            return;
+        }
+
+        float targetVolume = PlaybackVolume * AudioVolumeSettings.MusicVolume;
+
+        if (!Mathf.Approximately(source.volume, targetVolume))
+        {
+            source.volume = targetVolume;
+        }
     }
 
     private void OnDestroy()

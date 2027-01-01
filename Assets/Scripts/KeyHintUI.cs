@@ -37,20 +37,13 @@ public class KeyHintUI : MonoBehaviour
         arrowLeft = LoadIcon("Icons/ArrowLeft");
         arrowRight = LoadIcon("Icons/ArrowRight");
 
-        Font font = Font.CreateDynamicFontFromOSFont(
-            new[] { "Microsoft YaHei", "SimHei", "Arial" },
-            18);
-
-        if (font == null)
-        {
-            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        }
+        Font font = UiFont.Get();
 
         textStyle = new GUIStyle
         {
             font = font,
             fontSize = 18,
-            fontStyle = FontStyle.Bold,
+            fontStyle = FontStyle.Normal,
             alignment = TextAnchor.MiddleLeft,
             wordWrap = false,
             richText = false

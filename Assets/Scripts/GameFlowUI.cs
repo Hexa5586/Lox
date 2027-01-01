@@ -24,6 +24,7 @@ public class GameFlowUI : MonoBehaviour
     };
 
     private Font uiFont;
+    private Font timerFont;
     private Texture2D buttonNormal;
     private Texture2D buttonHover;
     private Texture2D buttonActive;
@@ -51,8 +52,8 @@ public class GameFlowUI : MonoBehaviour
     private bool dialogOpen;
     private bool restartPending;
     private bool pauseMenuOpen;
-    private bool exitDialogOpen;
-    private bool quitPending;
+    private bool settingsOpen;
+    private bool returnToMenuPending;
     private int cheatStep;
     private float elapsed;
     private float finalTime;
@@ -84,18 +85,12 @@ public class GameFlowUI : MonoBehaviour
         settingsIcon = LoadIcon("Icons/Settings");
         resumeIcon = LoadIcon("Icons/Resume");
 
-        uiFont = Font.CreateDynamicFontFromOSFont(
-            new[] { "Microsoft YaHei", "SimHei", "Arial" },
-            28);
+        uiFont = UiFont.Get();
+        timerFont = UiFont.GetTimer();
 
-        if (uiFont == null)
-        {
-            uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        }
-
-        timerStyle = CreateLabelStyle(TextAnchor.MiddleRight, TimerColor);
-        dialogTitleStyle = CreateLabelStyle(TextAnchor.MiddleCenter, DialogTitleColor);
-        dialogTimeStyle = CreateLabelStyle(TextAnchor.MiddleCenter, TimerColor);
+        timerStyle = CreateLabelStyle(timerFont, TextAnchor.MiddleRight, TimerColor);
+        dialogTitleStyle = CreateLabelStyle(uiFont, TextAnchor.MiddleCenter, DialogTitleColor);
+        dialogTimeStyle = CreateLabelStyle(uiFont, TextAnchor.MiddleCenter, TimerColor);
         restartButtonStyle = CreateButtonStyle(TextAnchor.MiddleCenter, TimerColor);
         restartButtonStyle.normal.background = null;
         restartButtonStyle.hover.background = null;
@@ -131,8 +126,8 @@ public class GameFlowUI : MonoBehaviour
         dialogOpen = false;
         restartPending = false;
         pauseMenuOpen = false;
-        exitDialogOpen = false;
-        quitPending = false;
+        settingsOpen = false;
+        returnToMenuPending = false;
         cheatStep = 0;
         elapsed = 0f;
         finalTime = 0f;
@@ -145,10 +140,10 @@ public class GameFlowUI : MonoBehaviour
             return;
         }
 
-        if (quitPending)
+        if (returnToMenuPending)
         {
-            quitPending = false;
-            QuitGame();
+            returnToMenuPending = false;
+            SceneManager.LoadScene(MainMenuSceneName);
             return;
         }
 
@@ -166,7 +161,7 @@ public class GameFlowUI : MonoBehaviour
             return;
         }
 
-        if (!timerRunning && waitingForStart && !exitDialogOpen && Input.anyKeyDown)
+        if (!timerRunning && waitingForStart && Input.anyKeyDown)
         {
             waitingForStart = false;
             timerRunning = true;
@@ -314,9 +309,9 @@ public class GameFlowUI : MonoBehaviour
 
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
 
-        if (exitDialogOpen)
+        if (settingsOpen)
         {
-            DrawExitDialog(scale);
+            settingsOpen = SettingsPanel.Draw(scale, settingsOpen);
             return;
         }
 
@@ -351,20 +346,17 @@ public class GameFlowUI : MonoBehaviour
 
         restartButtonStyle.fontSize = Mathf.RoundToInt(20f * scale);
         var pauseRect = new Rect(margin, margin, barHeight, barHeight);
+        float iconSize = 34f * scale;
+        var pauseIconRect = new Rect(
+            pauseRect.center.x - iconSize * 0.5f,
+            pauseRect.center.y - iconSize * 0.5f,
+            iconSize,
+            iconSize);
 
-        if (GUI.Button(pauseRect, GUIContent.none, restartButtonStyle))
+        if (Button.Draw(pauseRect, pauseIconRect, pauseIcon, restartButtonStyle))
         {
             pauseMenuOpen = true;
         }
-
-        float iconSize = 34f * scale;
-        DrawTexture(
-            new Rect(
-                pauseRect.center.x - iconSize * 0.5f,
-                pauseRect.center.y - iconSize * 0.5f,
-                iconSize,
-                iconSize),
-            pauseIcon);
     }
 
     private void DrawPauseMenu(float scale)
@@ -398,35 +390,32 @@ public class GameFlowUI : MonoBehaviour
         float x = panel.x + padding;
 
         var exitRect = new Rect(x, buttonY, buttonSize, buttonSize);
-        if (GUI.Button(exitRect, GUIContent.none, restartButtonStyle))
+        if (Button.Draw(exitRect, exitIcon, restartButtonStyle))
         {
-            exitDialogOpen = true;
+            returnToMenuPending = true;
+            pauseMenuOpen = false;
         }
-        DrawTexture(exitRect, exitIcon);
 
         x = exitRect.xMax + buttonGap;
         var restartRect = new Rect(x, buttonY, buttonSize, buttonSize);
-        if (GUI.Button(restartRect, GUIContent.none, restartButtonStyle))
+        if (Button.Draw(restartRect, restartIcon, restartButtonStyle))
         {
             RequestRestart();
         }
-        DrawTexture(restartRect, restartIcon);
 
         x = restartRect.xMax + buttonGap;
         var settingsRect = new Rect(x, buttonY, buttonSize, buttonSize);
-        if (GUI.Button(settingsRect, GUIContent.none, restartButtonStyle))
+        if (Button.Draw(settingsRect, settingsIcon, restartButtonStyle))
         {
-            // Placeholder: settings panel is not implemented yet.
+            settingsOpen = true;
         }
-        DrawTexture(settingsRect, settingsIcon);
 
         x = settingsRect.xMax + buttonGap;
         var resumeRect = new Rect(x, buttonY, buttonSize, buttonSize);
-        if (GUI.Button(resumeRect, GUIContent.none, restartButtonStyle))
+        if (Button.Draw(resumeRect, resumeIcon, restartButtonStyle))
         {
             pauseMenuOpen = false;
         }
-        DrawTexture(resumeRect, resumeIcon);
     }
 
     private void DrawDialog(float scale)
@@ -470,71 +459,6 @@ public class GameFlowUI : MonoBehaviour
         }
     }
 
-    private void DrawExitDialog(float scale)
-    {
-        GUI.DrawTexture(
-            new Rect(0f, 0f, Screen.width, Screen.height),
-            overlay);
-
-        float width = Mathf.Min(560f * scale, Screen.width - 80f * scale);
-        float height = Mathf.Min(320f * scale, Screen.height - 80f * scale);
-        var panel = new Rect(
-            (Screen.width - width) * 0.5f,
-            (Screen.height - height) * 0.5f,
-            width,
-            height);
-
-        GUI.DrawTexture(panel, modalBackground);
-
-        dialogTitleStyle.fontSize = Mathf.RoundToInt(42f * scale);
-        GUI.Label(
-            new Rect(panel.x + 20f * scale, panel.y + 42f * scale, panel.width - 40f * scale, 64f * scale),
-            "退出游戏？",
-            dialogTitleStyle);
-
-        dialogTimeStyle.fontSize = Mathf.RoundToInt(28f * scale);
-        GUI.Label(
-            new Rect(panel.x + 20f * scale, panel.y + 130f * scale, panel.width - 40f * scale, 48f * scale),
-            "确定要退出游戏吗？",
-            dialogTimeStyle);
-
-        dialogButtonStyle.fontSize = Mathf.RoundToInt(22f * scale);
-
-        float buttonWidth = 180f * scale;
-        float buttonHeight = 48f * scale;
-        float buttonGap = 24f * scale;
-        float buttonsWidth = buttonWidth * 2f + buttonGap;
-        float buttonsX = panel.x + (panel.width - buttonsWidth) * 0.5f;
-        float buttonsY = panel.yMax - 78f * scale;
-
-        var quitRect = new Rect(buttonsX, buttonsY, buttonWidth, buttonHeight);
-
-        if (GUI.Button(quitRect, "退出", dialogButtonStyle))
-        {
-            quitPending = true;
-        }
-
-        var cancelRect = new Rect(
-            quitRect.xMax + buttonGap,
-            buttonsY,
-            buttonWidth,
-            buttonHeight);
-
-        if (GUI.Button(cancelRect, "取消", dialogButtonStyle))
-        {
-            exitDialogOpen = false;
-        }
-    }
-
-    private static void QuitGame()
-    {
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
-    }
-
     public void ShowWinDialog()
     {
         if (solved)
@@ -552,7 +476,7 @@ public class GameFlowUI : MonoBehaviour
 
         restartPending = true;
         pauseMenuOpen = false;
-        exitDialogOpen = false;
+        settingsOpen = false;
         waitingForStart = true;
         timerRunning = false;
         solved = false;
@@ -577,12 +501,12 @@ public class GameFlowUI : MonoBehaviour
         return $"{minutes:00}:{wholeSeconds:00}.{hundredths:00}";
     }
 
-    private GUIStyle CreateLabelStyle(TextAnchor alignment, Color color)
+    private GUIStyle CreateLabelStyle(Font font, TextAnchor alignment, Color color)
     {
         var style = new GUIStyle
         {
-            font = uiFont,
-            fontStyle = FontStyle.Bold,
+            font = font,
+            fontStyle = FontStyle.Normal,
             alignment = alignment,
             wordWrap = false,
             richText = false
@@ -596,7 +520,7 @@ public class GameFlowUI : MonoBehaviour
         var style = new GUIStyle
         {
             font = uiFont,
-            fontStyle = FontStyle.Bold,
+            fontStyle = FontStyle.Normal,
             alignment = alignment,
             wordWrap = false,
             richText = false,

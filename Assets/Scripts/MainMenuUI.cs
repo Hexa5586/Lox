@@ -9,9 +9,12 @@ public class MainMenuUI : MonoBehaviour
     private const string LevelSelectResourcePath = "Icons/Resume";
     private const string ExitResourcePath = "Icons/Exit";
     private const string LevelSceneName = "Level01";
+    private const string CopyrightText = "© 2026, Hoshi-Inori";
+    private const string MiSansAttributionText = "Uses MiSans Fonts by Xiaomi Inc.";
 
     private static readonly Color DialogTitleColor = new Color(0.93f, 0.93f, 0.93f, 1f);
     private static readonly Color DialogTextColor = new Color(0.70f, 0.70f, 0.70f, 1f);
+    private static readonly Color FooterColor = new Color(0.47f, 0.47f, 0.47f, 0.95f);
 
     [SerializeField] private Texture2D backgroundTexture;
     [SerializeField] private float backgroundScrollCycleSeconds = 90f;
@@ -33,9 +36,11 @@ public class MainMenuUI : MonoBehaviour
     private GUIStyle dialogTitleStyle;
     private GUIStyle dialogMessageStyle;
     private GUIStyle dialogButtonStyle;
+    private GUIStyle footerStyle;
 
     private bool exitDialogOpen;
     private bool quitPending;
+    private bool settingsOpen;
 
     private void Awake()
     {
@@ -55,14 +60,7 @@ public class MainMenuUI : MonoBehaviour
         modalBackground = CreateSolidTexture(new Color(0.08f, 0.08f, 0.08f, 0.96f));
         overlay = CreateSolidTexture(new Color(0f, 0f, 0f, 0.55f));
 
-        Font font = Font.CreateDynamicFontFromOSFont(
-            new[] { "Microsoft YaHei", "SimHei", "Arial" },
-            28);
-
-        if (font == null)
-        {
-            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        }
+        Font font = UiFont.Get();
 
         buttonStyle = new GUIStyle();
         buttonStyle.normal.background = null;
@@ -76,6 +74,7 @@ public class MainMenuUI : MonoBehaviour
         dialogButtonStyle.hover.background = buttonHover;
         dialogButtonStyle.active.background = buttonActive;
         dialogButtonStyle.padding = new RectOffset(8, 8, 4, 4);
+        footerStyle = CreateLabelStyle(font, TextAnchor.MiddleRight, FooterColor);
     }
 
     private void Start()
@@ -104,13 +103,43 @@ public class MainMenuUI : MonoBehaviour
 
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
 
+        if (settingsOpen)
+        {
+            settingsOpen = SettingsPanel.Draw(scale, settingsOpen);
+            return;
+        }
+
         DrawLogo(scale);
         DrawMenuButtons(scale);
+        DrawFooter(scale);
 
         if (exitDialogOpen)
         {
             DrawExitDialog(scale);
         }
+    }
+
+    private void DrawFooter(float scale)
+    {
+        float margin = 24f * scale;
+        float bottomMargin = 14f * scale;
+        float lineHeight = 17f * scale;
+        float width = Mathf.Min(420f * scale, Screen.width - margin * 2f);
+        footerStyle.fontSize = Mathf.RoundToInt(13f * scale);
+
+        var attributionRect = new Rect(
+            Screen.width - margin - width,
+            Screen.height - bottomMargin - lineHeight,
+            width,
+            lineHeight);
+        var copyrightRect = new Rect(
+            attributionRect.x,
+            attributionRect.y - lineHeight,
+            width,
+            lineHeight);
+
+        GUI.Label(copyrightRect, CopyrightText, footerStyle);
+        GUI.Label(attributionRect, MiSansAttributionText, footerStyle);
     }
 
     private void DrawLogo(float scale)
@@ -135,34 +164,28 @@ public class MainMenuUI : MonoBehaviour
     private void DrawMenuButtons(float scale)
     {
         float buttonSize = 140f * scale;
-        const float buttonY = 17f / 24f;
+        const float buttonY = 4f / 5f;
 
         Rect settingsRect = ButtonRect(5f / 12f, buttonY, buttonSize);
 
-        if (GUI.Button(settingsRect, GUIContent.none, buttonStyle))
+        if (Button.Draw(settingsRect, settingsIcon, buttonStyle))
         {
-            // Placeholder: settings panel is not implemented yet.
+            settingsOpen = true;
         }
-
-        DrawIcon(settingsRect, settingsIcon);
 
         Rect levelSelectRect = ButtonRect(0.5f, buttonY, buttonSize);
 
-        if (GUI.Button(levelSelectRect, GUIContent.none, buttonStyle))
+        if (Button.Draw(levelSelectRect, levelSelectIcon, buttonStyle))
         {
             SceneManager.LoadScene(LevelSceneName);
         }
 
-        DrawIcon(levelSelectRect, levelSelectIcon);
-
         Rect exitRect = ButtonRect(7f / 12f, buttonY, buttonSize);
 
-        if (GUI.Button(exitRect, GUIContent.none, buttonStyle))
+        if (Button.Draw(exitRect, exitIcon, buttonStyle))
         {
             exitDialogOpen = true;
         }
-
-        DrawIcon(exitRect, exitIcon);
     }
 
     private void DrawExitDialog(float scale)
@@ -221,14 +244,6 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private void DrawIcon(Rect rect, Texture2D icon)
-    {
-        if (icon != null)
-        {
-            GUI.DrawTexture(rect, icon, ScaleMode.ScaleToFit, true);
-        }
-    }
-
     private static Rect ButtonRect(float normalizedX, float normalizedY, float size)
     {
         Vector2 center = NormalizedPosition(normalizedX, normalizedY);
@@ -249,7 +264,7 @@ public class MainMenuUI : MonoBehaviour
         var style = new GUIStyle
         {
             font = font,
-            fontStyle = FontStyle.Bold,
+            fontStyle = FontStyle.Normal,
             alignment = alignment,
             wordWrap = false,
             richText = false

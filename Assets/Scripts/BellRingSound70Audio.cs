@@ -32,6 +32,6 @@ public class BellRingSound70Audio : MonoBehaviour
             return;
         }
 
-        source.PlayOneShot(clip, 1f);
+        source.PlayOneShot(clip, PlaybackVolume * AudioVolumeSettings.SfxVolume);
     }
 }

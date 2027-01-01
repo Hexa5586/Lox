@@ -73,7 +73,7 @@
 - 完整关卡 JSON 几何加载器：`Assets/StreamingAssets/Levels/level_01.json` 提供 45 个器件（含 5 段不可点选墙）、5 面平面镜（1 面可移动、4 面固定）、back 的固定/可移动平面镜与凹面镜、顶面正方形反射环、14 条光束和顶面总锁灯环；固定墙/固定镜都写在 `devices` 里，JSON 只有 `devices` 和 `goal`；`LevelController` 在 `Start` 中实例化 `LevelBoxCube`，再调用 `DeviceConfigLoader.BuildLevel(boxRoot)` 生成全部关卡几何。
 - IMGUI 左下角键位提示，使用 `Assets/Resources/Icons/` PNG。
 - 右下角器件信息面板（`DeviceInfoUI`）：点击器件、锁或灯时显示名称、描述、颜色配方与颜色图例；锁和灯可分别点选（`Inspectable`）。
-- 计时/重开/通关 UI：右上角计时器、左上角 `Pause` 暂停按钮及其二级弹窗（`Exit`、`Restart`、占位 `Settings`、`Resume` 四个 100×100 图标按钮）、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。
+- 计时/重开/通关 UI：右上角计时器、左上角 `Pause` 暂停按钮及其二级弹窗（`Exit`、`Restart`、`Settings`、`Resume` 四个 100×100 图标按钮）、开锁后露出的绿色 `⊙` 按钮和“你赢了！”对话框。`Settings` 打开 `SettingsPanel` 音量设置窗口（音乐/音效滑条）。全局 `ClickSound100Audio` 常驻并在所有场景左键按下时播放点击音效；`AudioVolumeSettings` 提供音乐/音效音量乘数并持久化到 PlayerPrefs。全部 IMGUI 文本通过 `UiFont.Get()` 使用 `Resources/Fonts/MiSans-Semibold.ttf`（MiSans SemiBold），不再额外加粗；唯一例外是右上角计时器通过 `UiFont.GetTimer()` 使用 `Resources/Fonts/NotoSansMono-SemiBold.ttf`（Noto Sans Mono SemiBold）；主菜单 `MainMenuUI` 在主菜单右下角绘制 `© 2026, Hoshi-Inori` 与 `Uses MiSans Fonts by Xiaomi Inc.` 两行署名（仅 `Main.unity` 显示）。
 
 **尚未实现：**
 
@@ -1859,7 +1859,7 @@ transform.Rotate(camera.transform.right, delta.y * 0.2f, Space.World);
 
 当前 HUD 由三个运行时创建的 IMGUI 组件组成：`KeyHintUI`（左下角键位提示）、`DeviceInfoUI`（右下角器件信息）和 `GameFlowUI`（计时、重新开始、`⊙` 与通关对话框）。
 
-- 左上：`Pause.png` 无外框图标按钮；点击弹出居中的暂停二级弹窗（半透明遮罩 + 面板），弹窗内从左到右为 `Exit`、`Restart`、`Settings`、`Resume` 四个 100×100（按 `scale` 缩放）图标按钮。`Exit` 打开同风格退出确认窗口（取消后返回暂停菜单，确认后退出游戏）；`Restart` 重开；`Settings` 目前仅占位（图标为实心圆内的齿轮镂空图案）；`Resume` 关闭弹窗继续。计时仍在第一次鼠标按下/键盘按下时开始，但左上角不再显示鼠标左键 / `W` 提示标识。
+- 左上：`Pause.png` 无外框图标按钮；点击弹出居中的暂停二级弹窗（半透明遮罩 + 面板），弹窗内从左到右为 `Exit`、`Restart`、`Settings`、`Resume` 四个 100×100（按 `scale` 缩放）图标按钮。`Exit` 直接返回主菜单 `Main`（无二次确认）；`Restart` 重开；`Settings` 打开 `SettingsPanel` 音量设置窗口（图标为实心圆内的齿轮镂空图案）；`Resume` 关闭弹窗继续。计时仍在第一次鼠标按下/键盘按下时开始，但左上角不再显示鼠标左键 / `W` 提示标识。
 - 右上：计时器，粗体微软雅黑，颜色 `#999999`，格式 `mm:ss.cc`；等待输入时显示 `00:00.00`。
 - 计时在进入游戏或重开后第一次鼠标按下/键盘按下时开始；总锁所有指示灯熄灭时停止并锁存最终用时。
 - 调试作弊：任意时刻连续输入 `↑↑↓↓←→←→BABA`，熄灭总锁的六盏环灯和中心白灯，并直接进入通关状态、露出 `⊙` 按钮；按下 `⊙` 可打开通关对话框。作弊不改变接收器或锁状态，重新开始后恢复。

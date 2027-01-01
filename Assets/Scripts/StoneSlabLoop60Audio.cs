@@ -17,7 +17,7 @@ public class StoneSlabLoop60Audio : MonoBehaviour
         source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 0f;
-        source.volume = PlaybackVolume;
+        source.volume = PlaybackVolume * AudioVolumeSettings.SfxVolume;
         source.clip = Resources.Load<AudioClip>(ClipResourcePath);
 
         if (source.clip == null)
@@ -28,6 +28,16 @@ public class StoneSlabLoop60Audio : MonoBehaviour
 
     private void Update()
     {
+        if (source != null)
+        {
+            float targetVolume = PlaybackVolume * AudioVolumeSettings.SfxVolume;
+
+            if (!Mathf.Approximately(source.volume, targetVolume))
+            {
+                source.volume = targetVolume;
+            }
+        }
+
         if (actionActive || source == null || !source.isPlaying)
         {
             return;

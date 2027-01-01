@@ -65,9 +65,9 @@ public class MainMenuUI : MonoBehaviour
         }
 
         buttonStyle = new GUIStyle();
-        buttonStyle.normal.background = buttonNormal;
-        buttonStyle.hover.background = buttonHover;
-        buttonStyle.active.background = buttonActive;
+        buttonStyle.normal.background = null;
+        buttonStyle.hover.background = null;
+        buttonStyle.active.background = null;
         buttonStyle.focused.background = null;
         dialogTitleStyle = CreateLabelStyle(font, TextAnchor.MiddleCenter, DialogTitleColor);
         dialogMessageStyle = CreateLabelStyle(font, TextAnchor.MiddleCenter, DialogTextColor);
@@ -122,7 +122,7 @@ public class MainMenuUI : MonoBehaviour
 
         float width = 340f * scale;
         float height = width * loxLogo.height / Mathf.Max(1, loxLogo.width);
-        Vector2 center = NormalizedPosition(0.5f, 1f / 3f);
+        Vector2 center = NormalizedPosition(0.5f, 7f / 24f);
         var rect = new Rect(
             center.x - width * 0.5f,
             center.y - height * 0.5f,
@@ -135,8 +135,9 @@ public class MainMenuUI : MonoBehaviour
     private void DrawMenuButtons(float scale)
     {
         float buttonSize = 140f * scale;
+        const float buttonY = 17f / 24f;
 
-        Rect settingsRect = ButtonRect(1f / 3f, 2f / 3f, buttonSize);
+        Rect settingsRect = ButtonRect(5f / 12f, buttonY, buttonSize);
 
         if (GUI.Button(settingsRect, GUIContent.none, buttonStyle))
         {
@@ -145,7 +146,7 @@ public class MainMenuUI : MonoBehaviour
 
         DrawIcon(settingsRect, settingsIcon);
 
-        Rect levelSelectRect = ButtonRect(0.5f, 2f / 3f, buttonSize);
+        Rect levelSelectRect = ButtonRect(0.5f, buttonY, buttonSize);
 
         if (GUI.Button(levelSelectRect, GUIContent.none, buttonStyle))
         {
@@ -154,7 +155,7 @@ public class MainMenuUI : MonoBehaviour
 
         DrawIcon(levelSelectRect, levelSelectIcon);
 
-        Rect exitRect = ButtonRect(2f / 3f, 2f / 3f, buttonSize);
+        Rect exitRect = ButtonRect(7f / 12f, buttonY, buttonSize);
 
         if (GUI.Button(exitRect, GUIContent.none, buttonStyle))
         {

@@ -175,7 +175,7 @@
 - 音频：`AmbientGroove` 全局循环 BGM；`RatchetLoop50`/`RatchetLoop30`/`StoneSlabLoop60`/`ClickSound100` 交互音效；接收器激活时播放一次 `BellRingSound70`（源音频响度乘以 0.7 后烘焙进文件，`AudioSource.volume = 1.0`）（`LaserReceiver` 仅在未激活→激活时触发）。从 2026-12-31 起，新音频的响度一律直接烘焙到音频文件，不再用 `AudioSource.volume` 调整。
 - 调试作弊：任意时刻输入 `↑↑↓↓←→←→BABA` 熄灭顶锁所有灯（含中心白灯），并直接进入通关状态、露出 `⊙` 按钮；重开恢复。
 - 窗口模式：默认全屏；`F11` / `Alt+Enter` 切换全屏与可缩放的 `1600x900` 窗口。
-- 主菜单 `Main.unity`（启动场景）：复用 `Level1Bg1080` 背景（滚动周期 90s、暗角参数与 `Level01` 相同）和全局 `AmbientGroove` BGM；归一化坐标（左上原点）Logo `LoxLogo` 居中于 `(1/2, 1/3)`，设置（Settings 图）`(1/3, 2/3)`、选关（Resume 图，进入 `Level01`）`(1/2, 2/3)`、退出（Exit 图）`(2/3, 2/3)`；主菜单隐藏关卡计时/暂停/键位提示 UI，设置按钮暂为占位，退出有确认弹窗。
+- 主菜单 `Main.unity`（启动场景）：复用 `Level1Bg1080` 背景（滚动周期 90s、暗角参数与 `Level01` 相同）和全局 `AmbientGroove` BGM；归一化坐标（左上原点）Logo `LoxLogo` 保持原始宽高比居中于 `(1/2, 7/24)`，设置（Settings 图）`(5/12, 17/24)`、选关（Resume 图，进入 `Level01`）`(1/2, 17/24)`、退出（Exit 图）`(7/12, 17/24)`，按钮背景透明；主菜单隐藏关卡计时/暂停/键位提示 UI，设置按钮暂为占位，退出有确认弹窗。
 
 尚未实现：
 

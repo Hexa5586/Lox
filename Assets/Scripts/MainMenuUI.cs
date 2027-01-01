@@ -1,0 +1,276 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[DisallowMultipleComponent]
+public class MainMenuUI : MonoBehaviour
+{
+    private const string LogoResourcePath = "Textures/LoxLogo";
+    private const string SettingsResourcePath = "Icons/Settings";
+    private const string LevelSelectResourcePath = "Icons/Resume";
+    private const string ExitResourcePath = "Icons/Exit";
+    private const string LevelSceneName = "Level01";
+
+    private static readonly Color DialogTitleColor = new Color(0.93f, 0.93f, 0.93f, 1f);
+    private static readonly Color DialogTextColor = new Color(0.70f, 0.70f, 0.70f, 1f);
+
+    [SerializeField] private Texture2D backgroundTexture;
+    [SerializeField] private float backgroundScrollCycleSeconds = 90f;
+    [SerializeField] private float backgroundVignetteStart = 0.35f;
+    [SerializeField] private float backgroundVignetteStrength = 0.75f;
+
+    private Texture2D loxLogo;
+    private Texture2D settingsIcon;
+    private Texture2D levelSelectIcon;
+    private Texture2D exitIcon;
+
+    private Texture2D buttonNormal;
+    private Texture2D buttonHover;
+    private Texture2D buttonActive;
+    private Texture2D modalBackground;
+    private Texture2D overlay;
+
+    private GUIStyle buttonStyle;
+    private GUIStyle dialogTitleStyle;
+    private GUIStyle dialogMessageStyle;
+    private GUIStyle dialogButtonStyle;
+
+    private bool exitDialogOpen;
+    private bool quitPending;
+
+    private void Awake()
+    {
+        loxLogo = Resources.Load<Texture2D>(LogoResourcePath);
+        settingsIcon = Resources.Load<Texture2D>(SettingsResourcePath);
+        levelSelectIcon = Resources.Load<Texture2D>(LevelSelectResourcePath);
+        exitIcon = Resources.Load<Texture2D>(ExitResourcePath);
+
+        if (loxLogo == null)
+        {
+            Debug.LogWarning($"[MainMenuUI] Logo not found: Resources/{LogoResourcePath}");
+        }
+
+        buttonNormal = CreateSolidTexture(new Color(0.13f, 0.13f, 0.13f, 0.88f));
+        buttonHover = CreateSolidTexture(new Color(0.22f, 0.22f, 0.22f, 0.95f));
+        buttonActive = CreateSolidTexture(new Color(0.30f, 0.30f, 0.30f, 1f));
+        modalBackground = CreateSolidTexture(new Color(0.08f, 0.08f, 0.08f, 0.96f));
+        overlay = CreateSolidTexture(new Color(0f, 0f, 0f, 0.55f));
+
+        Font font = Font.CreateDynamicFontFromOSFont(
+            new[] { "Microsoft YaHei", "SimHei", "Arial" },
+            28);
+
+        if (font == null)
+        {
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        buttonStyle = new GUIStyle();
+        buttonStyle.normal.background = buttonNormal;
+        buttonStyle.hover.background = buttonHover;
+        buttonStyle.active.background = buttonActive;
+        buttonStyle.focused.background = null;
+        dialogTitleStyle = CreateLabelStyle(font, TextAnchor.MiddleCenter, DialogTitleColor);
+        dialogMessageStyle = CreateLabelStyle(font, TextAnchor.MiddleCenter, DialogTextColor);
+        dialogButtonStyle = CreateLabelStyle(font, TextAnchor.MiddleCenter, DialogTitleColor);
+        dialogButtonStyle.normal.background = buttonNormal;
+        dialogButtonStyle.hover.background = buttonHover;
+        dialogButtonStyle.active.background = buttonActive;
+        dialogButtonStyle.padding = new RectOffset(8, 8, 4, 4);
+    }
+
+    private void Start()
+    {
+        LevelBackgroundScroller.ConfigureLevelBackground(
+            backgroundTexture,
+            backgroundScrollCycleSeconds,
+            backgroundVignetteStart,
+            backgroundVignetteStrength);
+    }
+
+    private void Update()
+    {
+        if (!quitPending)
+        {
+            return;
+        }
+
+        quitPending = false;
+        QuitGame();
+    }
+
+    private void OnGUI()
+    {
+        GUI.depth = -110;
+
+        float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
+
+        DrawLogo(scale);
+        DrawMenuButtons(scale);
+
+        if (exitDialogOpen)
+        {
+            DrawExitDialog(scale);
+        }
+    }
+
+    private void DrawLogo(float scale)
+    {
+        if (loxLogo == null)
+        {
+            return;
+        }
+
+        float width = 340f * scale;
+        float height = width * loxLogo.height / Mathf.Max(1, loxLogo.width);
+        Vector2 center = NormalizedPosition(0.5f, 1f / 3f);
+        var rect = new Rect(
+            center.x - width * 0.5f,
+            center.y - height * 0.5f,
+            width,
+            height);
+
+        GUI.DrawTexture(rect, loxLogo, ScaleMode.ScaleToFit, true);
+    }
+
+    private void DrawMenuButtons(float scale)
+    {
+        float buttonSize = 140f * scale;
+
+        Rect settingsRect = ButtonRect(1f / 3f, 2f / 3f, buttonSize);
+
+        if (GUI.Button(settingsRect, GUIContent.none, buttonStyle))
+        {
+            // Placeholder: settings panel is not implemented yet.
+        }
+
+        DrawIcon(settingsRect, settingsIcon);
+
+        Rect levelSelectRect = ButtonRect(0.5f, 2f / 3f, buttonSize);
+
+        if (GUI.Button(levelSelectRect, GUIContent.none, buttonStyle))
+        {
+            SceneManager.LoadScene(LevelSceneName);
+        }
+
+        DrawIcon(levelSelectRect, levelSelectIcon);
+
+        Rect exitRect = ButtonRect(2f / 3f, 2f / 3f, buttonSize);
+
+        if (GUI.Button(exitRect, GUIContent.none, buttonStyle))
+        {
+            exitDialogOpen = true;
+        }
+
+        DrawIcon(exitRect, exitIcon);
+    }
+
+    private void DrawExitDialog(float scale)
+    {
+        GUI.DrawTexture(
+            new Rect(0f, 0f, Screen.width, Screen.height),
+            overlay);
+
+        float width = Mathf.Min(560f * scale, Screen.width - 80f * scale);
+        float height = Mathf.Min(320f * scale, Screen.height - 80f * scale);
+        var panel = new Rect(
+            (Screen.width - width) * 0.5f,
+            (Screen.height - height) * 0.5f,
+            width,
+            height);
+
+        GUI.DrawTexture(panel, modalBackground);
+
+        dialogTitleStyle.fontSize = Mathf.RoundToInt(42f * scale);
+        GUI.Label(
+            new Rect(panel.x + 20f * scale, panel.y + 42f * scale, panel.width - 40f * scale, 64f * scale),
+            "退出游戏？",
+            dialogTitleStyle);
+
+        dialogMessageStyle.fontSize = Mathf.RoundToInt(28f * scale);
+        GUI.Label(
+            new Rect(panel.x + 20f * scale, panel.y + 130f * scale, panel.width - 40f * scale, 48f * scale),
+            "确定要退出游戏吗？",
+            dialogMessageStyle);
+
+        dialogButtonStyle.fontSize = Mathf.RoundToInt(22f * scale);
+
+        float buttonWidth = 180f * scale;
+        float buttonHeight = 48f * scale;
+        float buttonGap = 24f * scale;
+        float buttonsWidth = buttonWidth * 2f + buttonGap;
+        float buttonsX = panel.x + (panel.width - buttonsWidth) * 0.5f;
+        float buttonsY = panel.yMax - 78f * scale;
+
+        var quitRect = new Rect(buttonsX, buttonsY, buttonWidth, buttonHeight);
+
+        if (GUI.Button(quitRect, "退出", dialogButtonStyle))
+        {
+            quitPending = true;
+        }
+
+        var cancelRect = new Rect(
+            quitRect.xMax + buttonGap,
+            buttonsY,
+            buttonWidth,
+            buttonHeight);
+
+        if (GUI.Button(cancelRect, "取消", dialogButtonStyle))
+        {
+            exitDialogOpen = false;
+        }
+    }
+
+    private void DrawIcon(Rect rect, Texture2D icon)
+    {
+        if (icon != null)
+        {
+            GUI.DrawTexture(rect, icon, ScaleMode.ScaleToFit, true);
+        }
+    }
+
+    private static Rect ButtonRect(float normalizedX, float normalizedY, float size)
+    {
+        Vector2 center = NormalizedPosition(normalizedX, normalizedY);
+        return new Rect(
+            center.x - size * 0.5f,
+            center.y - size * 0.5f,
+            size,
+            size);
+    }
+
+    private static Vector2 NormalizedPosition(float normalizedX, float normalizedY)
+    {
+        return new Vector2(normalizedX * Screen.width, normalizedY * Screen.height);
+    }
+
+    private static GUIStyle CreateLabelStyle(Font font, TextAnchor alignment, Color color)
+    {
+        var style = new GUIStyle
+        {
+            font = font,
+            fontStyle = FontStyle.Bold,
+            alignment = alignment,
+            wordWrap = false,
+            richText = false
+        };
+        style.normal.textColor = color;
+        return style;
+    }
+
+    private static Texture2D CreateSolidTexture(Color color)
+    {
+        var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.SetPixel(0, 0, color);
+        texture.Apply();
+        return texture;
+    }
+
+    private static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+}

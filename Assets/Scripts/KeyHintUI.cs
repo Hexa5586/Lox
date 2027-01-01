@@ -60,11 +60,14 @@ public class KeyHintUI : MonoBehaviour
 
     private void OnGUI()
     {
+        if (DeviceSelector.Instance == null)
+        {
+            return;
+        }
+
         GUI.depth = -100;
 
-        DeviceSelectable selected = DeviceSelector.Instance != null
-            ? DeviceSelector.Instance.Selected
-            : null;
+        DeviceSelectable selected = DeviceSelector.Instance.Selected;
         bool hasSelection = selected != null;
         bool showMouse = true;
         bool showMove = hasSelection && selected.CanMove;

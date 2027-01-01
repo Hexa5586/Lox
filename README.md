@@ -207,7 +207,7 @@
 
 1. 打开 Tuanjie Hub，使用“添加 / 打开项目”选择项目根目录。
 2. 等待首次导入完成。
-3. 打开 `Assets/Scenes/Level01.unity`，点击 Play。
+3. 打开 `Assets/Scenes/Main.unity`（主菜单，启动场景），点击 Play；选关按钮进入 `Assets/Scenes/Level01.unity`。
 4. 构建：`File → Build Settings`，平台选择 `Windows`（x86_64），点击 `Build`。
 
 > 关卡场景只保留相机、方向光、输入管理与关卡控制器；盒子由 `LevelController` 在 Play 后实例化 `Assets/Prefabs/LevelBoxCube.prefab`，各面的器件、固定墙、镜子和总锁灯再由关卡 JSON 生成，因此编辑状态下看不到完整器件属于正常现象。后续关卡采用独立的 `LevelXX.unity` 场景，并可各自配置关卡 JSON 与背景。

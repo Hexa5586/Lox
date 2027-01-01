@@ -10,7 +10,7 @@
 
 ### 1.1 场景的组织方式
 
-当前关卡场景是 `Assets/Scenes/Level01.unity`，并在 `ProjectSettings/EditorBuildSettings.asset` 中启用；后续关卡使用并列的独立 `LevelXX.unity` 场景。场景里序列化好相机、平行光、输入管理与 `LevelController`；盒子骨架与 24 段边界墙位于预制体 `Assets/Prefabs/LevelBoxCube.prefab`，由 `LevelController` 在运行时实例化；谜题器件、光束、锁和外壳内层是运行时生成，铝合金包边固化在预制体中。
+启动场景是主菜单 `Assets/Scenes/Main.unity`，当前关卡场景是 `Assets/Scenes/Level01.unity`，二者均在 `ProjectSettings/EditorBuildSettings.asset` 中启用（`Main` 在前）；后续关卡使用并列的独立 `LevelXX.unity` 场景。场景里序列化好相机、平行光、输入管理与 `LevelController`；盒子骨架与 24 段边界墙位于预制体 `Assets/Prefabs/LevelBoxCube.prefab`，由 `LevelController` 在运行时实例化；谜题器件、光束、锁和外壳内层是运行时生成，铝合金包边固化在预制体中。
 
 实际层级（局部变换已换算到世界）：
 

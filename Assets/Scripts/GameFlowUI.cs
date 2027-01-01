@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 [DisallowMultipleComponent]
 public class GameFlowUI : MonoBehaviour
 {
+    private const string MainMenuSceneName = "Main";
     private static readonly Color TimerColor = new Color(0x99 / 255f, 0x99 / 255f, 0x99 / 255f, 1f);
     private static readonly Color DialogTitleColor = new Color(0.93f, 0.93f, 0.93f, 1f);
     private static readonly KeyCode[] CheatSequence =
@@ -139,6 +140,11 @@ public class GameFlowUI : MonoBehaviour
 
     private void Update()
     {
+        if (IsMenuScene())
+        {
+            return;
+        }
+
         if (quitPending)
         {
             quitPending = false;
@@ -292,8 +298,18 @@ public class GameFlowUI : MonoBehaviour
         return true;
     }
 
+    private static bool IsMenuScene()
+    {
+        return SceneManager.GetActiveScene().name == MainMenuSceneName;
+    }
+
     private void OnGUI()
     {
+        if (IsMenuScene())
+        {
+            return;
+        }
+
         GUI.depth = -110;
 
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);

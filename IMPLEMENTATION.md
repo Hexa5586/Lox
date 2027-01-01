@@ -56,7 +56,7 @@
 
 **已实现：**
 
-- Tuanjie `2022.3.62t18` 工程、`Level01.unity`、`Assets/Prefabs/LevelBoxCube.prefab`、Windows x86_64 构建；每关使用独立 `LevelXX.unity` 场景并由 `LevelController` 实例化盒子预制体。
+- Tuanjie `2022.3.62t18` 工程、主菜单 `Main.unity`、`Level01.unity`、`Assets/Prefabs/LevelBoxCube.prefab`、Windows x86_64 构建；每关使用独立 `LevelXX.unity` 场景并由 `LevelController` 实例化盒子预制体。主菜单复用 `Level1Bg1080` 背景参数与 `AmbientGroove` BGM，使用归一化坐标布置 `LoxLogo` 与设置/选关/退出图标按钮，隐藏关卡内计时/暂停/键位提示 UI。
 - 无色透明亚克力外壳（`Lox/AcrylicGlass`，运行时双层壳表现壁厚、场景固化的 `Lox/FrostedAluminum` 磨砂铝合金包边）、`#bbbbbb` 缎面磨砂玻璃内胆、六个 `FaceRoot`。
 - 24 段边界墙（`#777777`）；固定墙、平面镜和凹面镜由关卡 JSON 生成。
 - 14 个发射器、10 个接收器、1 个三棱镜、6 个滤光片、5 面平面镜（1 面可移动、4 面固定）、5 段不可点选墙、顶面总锁底座、6 盏环灯和 1 盏中心白灯。
